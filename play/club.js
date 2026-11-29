@@ -50,8 +50,8 @@ function games(cityId) {
 }
 export const membershipPlans = {
   free: {name:"Free", monthly:0, yearly:0, looks:1},
-  plus: {name:"Plus", monthly:5.99, yearly:59.99, looks:3},
-  vip: {name:"AGA VIP", monthly:44.99, yearly:null, looks:4}
+  plus: {name:"Plus", monthly:5.99, yearly:59.99, looks:10},
+  vip: {name:"AGA VIP", monthly:44.99, yearly:null, looks:Infinity}
 };
 function readLocal(key,fallback) {
   try {return JSON.parse(localStorage.getItem("afterglow-"+key)) ?? fallback;} catch {return fallback;}
@@ -66,7 +66,17 @@ const looks = [
   {name:"Rooftop denim",color:"#738fb8",cut:"jacket"},
   {name:"Midnight velvet",color:"#aa76cb",cut:"dress"},
   {name:"Turquoise knit",color:"#37c6ba",cut:"top"},
-  {name:"Copper satin",color:"#da9577",cut:"dress"}
+  {name:"Copper satin",color:"#da9577",cut:"dress"},
+  {name:"Fuchsia shimmer",color:"#f038a8",cut:"dress"},
+  {name:"Electric blue",color:"#1697e7",cut:"top"},
+  {name:"Velvet blazer",color:"#5435a3",cut:"jacket"},
+  {name:"Neon nightlife",color:"#34caca",cut:"top"},
+  {name:"Crimson glam",color:"#ba3d54",cut:"dress"},
+  {name:"Midnight leather",color:"#292a39",cut:"jacket"},
+  {name:"Golden hour",color:"#eeb85b",cut:"top"},
+  {name:"Lavender haze",color:"#9d86dd",cut:"dress"},
+  {name:"Mint lounge",color:"#6be3c0",cut:"top"},
+  {name:"Brooklyn classic",color:"#ad7091",cut:"jacket"}
 ];
 const validLook = n => Number.isInteger(n) && Boolean(looks[n]);
 let worn = readLocal("worn",0);
@@ -88,15 +98,32 @@ const merch=[
   ["Pocket cases","A brushed copper finish and a clasp that snaps shut.","▣"]
 ];
 export function membershipPanel() {
-  return `<div class="membership"><p class="eyebrow">SUBSCRIPTION PREVIEW · USD</p><div class="actions">${["monthly","yearly"].map(c=>selectButton(c==="monthly"?"Monthly":"Yearly","cycle",c,cycle===c)).join("")}</div><div class="duo-grid">${Object.entries(membershipPlans).map(([key,p])=>`<article><h2>${p.name}</h2><strong>$${p[cycle] ?? p.monthly} / ${cycle==="yearly" && p.yearly !== null ? "year" : "month"}</strong>${cycle==="yearly" && key==="plus" ? `<p>Save $${(12*p.monthly-p.yearly).toFixed(2)} compared with 12 monthly payments.</p>` : ""}${cycle==="yearly" && p.yearly===null ? "<p>Available monthly only.</p>" : ""}<p>${p.looks} saved ${p.looks===1?"look":"looks"} · All club floors and games${key!=="free"?" · Mutual contact exchange after a practice date":""}</p>${tier===key?"<strong>Current preview plan</strong>":action("Try "+p.name,"tier",key)}</article>`).join("")}</div><p>Sample pricing. Switching plans is a free preview.</p></div>`;
+  const plans = Object.entries(membershipPlans).map(([key,p]) => {
+    const yearly = cycle === "yearly" && p.yearly !== null;
+    const price = yearly ? p.yearly : p.monthly;
+    const unit = yearly ? "year" : "month";
+    const looksText = p.looks === Infinity ? "Unlimited saved looks" : p.looks + " saved " + (p.looks === 1 ? "look" : "looks");
+    const features = looksText + " · Access to all club floors and games" + (key !== "free" ? " · Mutual contact exchange after your first icebreaker meetup (preview only)" : "");
+    return `<article class="membership-card"><h2>${p.name}</h2><strong>$${price.toFixed(2)} / ${unit}</strong>
+      ${key === "plus" && yearly ? '<p>Save $11.89 compared with 12 monthly payments.</p>' : ""}
+      ${key === "vip" && cycle === "yearly" ? '<p>Available monthly only.</p>' : ""}
+      <p>${features}</p>
+      ${tier === key ? '<strong>Selected preview plan</strong>' : action("Preview " + p.name, "tier", key)}
+      <a class="button button-primary" href="../account.html#register">Join now</a></article>`;
+  }).join("");
+  return `<div class="membership"><p class="eyebrow">SUBSCRIPTION PREVIEW · USD · NO PAYMENT TAKEN</p>
+    <div class="actions">${["monthly","yearly"].map(c=>selectButton(c==="monthly"?"Monthly":"Yearly","cycle",c,cycle===c)).join("")}</div>
+    <div class="duo-grid membership-grid">${plans}</div>
+    <p>Plans shown are previews. Actual purchases, live video calls and member-to-member contact exchange are not yet active.</p></div>`;
 }
+
 function selectButton(label,id,v,selected) {
   return `<button class="button button-soft" type="button" data-action="club-${id}" data-value="${v}" aria-pressed="${selected}">${label}</button>`;
 }
 function closet() {
   const look=looks[worn];
   return `<article class="play-stage"><div class="garment ${look.cut}" style="--fabric:${look.color}" aria-hidden="true"></div><h2>${look.name}</h2><p>Choose an outfit to wear around the club.</p><div class="actions">${looks.map((l,i)=>selectButton(l.name,"wear",i,i===worn)).join("")}</div>
-  ${action(savedLooks.includes(worn)?"Remove saved look":"Save this look","save-look")}<p role="status">${closetNote || "Saved on this device: "+savedLooks.length+" / "+membershipPlans[tier].looks}</p>
+  ${action(savedLooks.includes(worn)?"Remove saved look":"Save this look","save-look")}<p role="status">${closetNote || "Saved on this device: "+savedLooks.length+" / "+(membershipPlans[tier].looks===Infinity?"unlimited":membershipPlans[tier].looks)}</p>
   ${savedLooks.length?`<div><p class="eyebrow">SAVED LOOKS</p><div class="actions">${savedLooks.map(i=>action(looks[i].name,"wear",i)).join("")}</div></div>`:""}<a class="text-link" href="#plus">Membership options →</a></article>`;
 }
 const drinks=["Blackberry fizz","Ginger lime spritz","Sparkling water"];
@@ -148,9 +175,9 @@ export function clubAction(id,value,cityId) {
 }
 export function clubRoom(cityId,city,floor) {
   const rooms = [
-    () => `<article class="play-stage"><h2>${city.hangout}</h2><p>${city.hangoutCopy}</p>${door("Catch a city cab","#cab/"+cityId)}</article>`,
+    () => `<article class="play-stage"><h2>${city.hangout}</h2><p>${city.hangoutCopy}</p><div class="actions">${door("Catch a city cab","#cab/"+cityId)}<a class="button button-soft" href="../rooms.html?city=${encodeURIComponent(city.name)}">Find a room or join the queue</a><a class="button button-soft" href="../rooms.html?city=${encodeURIComponent(city.name)}&community=straight">Straight connections room</a></div></article>`,
     () => games(cityId),
-    () => `<article class="play-stage"><h2>${city.lounge}</h2><p>Take a seat upstairs for a practice video date or make a date card together.</p><div class="actions">${door("Enter video lounge","#video/"+cityId)}${door("Build a date card","#night/"+cityId+"/0")}</div></article>`
+    () => `<article class="play-stage"><h2>${city.lounge}</h2><p>Take a seat upstairs for a first icebreaker meetup or make a date card together.</p><div class="actions">${door("Enter video lounge","#video/"+cityId)}${door("Build a date card","#night/"+cityId+"/0")}<a class="button button-soft" href="../rooms.html?city=${encodeURIComponent(city.name)}">Join room queue</a></div></article>`
   ];
   rooms.push(closet,()=>bar(cityId,city),mic,smokeShop);
   return `<section class="shell page"><a class="back" href="#city/${cityId}">← ${city.name}</a><p class="eyebrow">THE CLUB · ${city.name}</p><h1 tabindex="-1" id="club-focus">${floors[floor]}</h1>
