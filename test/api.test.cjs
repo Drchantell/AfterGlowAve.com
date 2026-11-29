@@ -60,3 +60,44 @@ test('bare /play route redirects to the interactive experience',async()=>{
  const page=await fetch(base+'/play/');
  assert.equal(page.status,200);
 });
+
+test('room capacity is balanced and a queued member is promoted automatically when a seat opens',async()=>{
+ const members=[];
+ for(let i=0;i<13;i++){
+   const person={displayName:'Room Tester '+i,email:'room-test-'+Date.now()+'-'+i+'@example.test',password:'LongRoomTestPassword123!',adultConfirmed:true};
+   const register=await api('/api/register','POST',person);
+   assert.equal(register.status,201,'register room tester '+i);
+   members.push(register.headers.get('set-cookie').split(';')[0]);
+ }
+ const rooms=[];
+ for(let i=0;i<13;i++){
+   const response=await api('/api/rooms/join','POST',{city:'Charlotte',community:'straight'},members[i]);
+   assert.equal(response.status,200,'join '+i);
+   rooms.push(await response.json());
+ }
+ const admitted=rooms.slice(0,12);
+ assert.ok(admitted.every(v=>v.status==='admitted'));
+ assert.deepEqual(admitted.at(-1).rooms.map(r=>r.occupied),[4,4,4]);
+ assert.equal(rooms[12].status,'queued');
+ assert.equal(rooms[12].queuePosition,1);
+ const left=await api('/api/rooms/leave','POST',{},members[0]);
+ assert.equal(left.status,200);
+ const promoted=await api('/api/rooms?city=Charlotte&community=straight','GET',null,members[12]);
+ assert.equal(promoted.status,200);
+ const seat=await promoted.json();
+ assert.equal(seat.status,'admitted');
+ assert.equal(seat.room,1);
+ assert.deepEqual(seat.rooms.map(r=>r.occupied),[4,4,4]);
+ const general=await api('/api/rooms/join','POST',{city:'Charlotte',community:'all'},members[0]);
+ assert.equal(general.status,200);
+ assert.equal((await general.json()).room,1);
+ const invalid=await api('/api/rooms/join','POST',{city:'Charlotte',community:'unknown'},members[0]);
+ assert.equal(invalid.status,400);
+ assert.equal((await api('/api/rooms?city=Charlotte&community=straight')).status,401);
+});
+test('room booking and music preview pages are reachable',async()=>{
+ for(const route of ['/rooms.html','/play/assets/kingston-dub.mp3','/play/arcade.html']){
+  const response=await api(route);
+  assert.equal(response.status,200,route);
+ }
+});
