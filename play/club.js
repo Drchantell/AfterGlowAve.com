@@ -99,14 +99,14 @@ const merch=[
 ];
 export function membershipPanel() {
   const plans = Object.entries(membershipPlans).map(([key,p]) => {
-    const yearly = cycle === "yearly" && p.yearly !== null;
+    const yearly = key === "plus" && cycle === "yearly";
     const price = yearly ? p.yearly : p.monthly;
     const unit = yearly ? "year" : "month";
-    const looksText = p.looks === Infinity ? "Unlimited saved looks" : p.looks + " saved " + (p.looks === 1 ? "look" : "looks");
+    const looksText = key === "free" ? "1 free saved look" : p.looks === Infinity ? "Unlimited saved looks" : p.looks + " saved looks";
     const features = looksText + " · Access to all club floors and games" + (key !== "free" ? " · Mutual contact exchange after your first icebreaker meetup (preview only)" : "");
     return `<article class="membership-card"><h2>${p.name}</h2><strong>$${price.toFixed(2)} / ${unit}</strong>
       ${key === "plus" && yearly ? '<p>Save $11.89 compared with 12 monthly payments.</p>' : ""}
-      ${key === "vip" && cycle === "yearly" ? '<p>Available monthly only.</p>' : ""}
+      ${key === "vip" ? '<p>Available monthly only.</p>' : ""}
       <p>${features}</p>
       ${tier === key ? '<strong>Selected preview plan</strong>' : action("Preview " + p.name, "tier", key)}
       <a class="button button-primary" href="../account.html#register">Join now</a></article>`;
