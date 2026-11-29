@@ -31,7 +31,17 @@ const error=(res,status,msg)=>reply(res,status,{error:msg});
 const plain=p=>({id:p.id,displayName:p.display_name,email:p.email});
 const cookie=(t,age)=>'aga_session='+t+'; HttpOnly; SameSite=Lax; Path=/; Max-Age='+age+(PROD?'; Secure':'');
 const rate=new Map();
-function limited(req){const ip=req.socket.remoteAddress||'unknown',now=Date.now();let b=rate.get(ip);if(!b||now-b.t>60000)b={t:now,n:0};b.n++;rate.set(ip,b);if(rate.size>2000){for(const [k,v] of rate){if(now-v.t>60000)rate.delete(k);}}return b.n>80;}
+function limited(req){
+ const ip=req.socket.remoteAddress||'unknown',route=String(req.url||'').split('?')[0],now=Date.now();
+ // Separate sensitive auth attempts from harmless page-data and room-status polling.
+ // Avoid one busy shared IP disabling unrelated pages or all members in a lobby.
+ const bucket=['/api/login','/api/register'].includes(route)?route:route==='/api/rooms'?'room-status':'other';
+ const limit=bucket==='room-status'?120:bucket==='other'?160:30;
+ const key=ip+'|'+bucket;
+ let b=rate.get(key);if(!b||now-b.t>60000)b={t:now,n:0};b.n++;rate.set(key,b);
+ if(rate.size>2000){for(const [k,v] of rate){if(now-v.t>60000)rate.delete(k);}}
+ return b.n>limit;
+}
 function parse(req){return new Promise((resolve,reject)=>{let d='',size=0,finished=false;
 req.on('data',p=>{if(finished)return;size+=p.length;if(size>16384){finished=true;reject(Object.assign(Error('Request too large'),{code:413}));req.resume();return;}d+=p;});
 req.on('end',()=>{if(finished)return;finished=true;try{const o=JSON.parse(d||'{}');if(!o||Array.isArray(o)||typeof o!=='object')throw Error();resolve(o);}catch{reject(Object.assign(Error('Invalid JSON'),{code:400}));}});
