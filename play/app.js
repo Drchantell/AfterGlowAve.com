@@ -1,4 +1,4 @@
-import {clubAction, clubRoom, cabView, membershipPanel, tier} from "./club.js";
+import {clubAction, clubRoom, cabView, membershipPanel, tier, refreshMembership, beginSubscription} from "./club.js";
 import { cities, communities, people, conversation } from "./data.js";
 
 const strokes = {
@@ -588,7 +588,7 @@ function exchangeStage() {
 function plusView() {
   return `<section class="shell page">
     <a class="back" href="${route("video")}">${icon("back")} Video Lounge</a>
-    ${pageIntro("OPTIONAL UPGRADE", "AfterGlowAve memberships", "See how a paid upgrade could let two people exchange contact information after a video date.")}
+    ${pageIntro("MEMBERSHIP OPTIONS", "AfterGlowAve memberships", "Choose a plan for your account. Paid benefits only activate after PayPal verifies a completed subscription payment.")}
     ${membershipPanel()}
     <div class="play-stage"><div id="exchange-result" tabindex="-1" aria-live="polite">${exchangeStage()}</div></div>
   </section>`;
@@ -740,8 +740,14 @@ app.addEventListener("click", async (event) => {
   const control = event.target.closest("[data-action]");
   if (!control) return;
   const action = control.dataset.action;
+  if (action==="club-checkout") {
+    const result=await beginSubscription(control.dataset.value);
+    const note=app.querySelector(".membership-status");
+    if(note)note.textContent=result;
+    return;
+  }
   if (action.startsWith("club-")) {
-    clubAction(action.slice(5), control.dataset.value,state.city);
+    await clubAction(action.slice(5), control.dataset.value,state.city);
     redraw(currentView === "plus" ? ".page-intro h1" : "#club-focus");
     return;
   }
@@ -869,7 +875,7 @@ app.addEventListener("click", async (event) => {
       redraw('[data-action="start-call"]');
       break;
     case "preview-plus":
-      clubAction("tier","plus",state.city);
+      location.hash="#plus";
       redraw("#exchange-result");
       break;
     case "request-contact":
@@ -926,3 +932,4 @@ window.addEventListener("pageshow", (event) => {
   if (event.persisted && ["video", "city"].includes(currentView)) redraw();
 });
 readRoute(true);
+refreshMembership().then(()=>{if(currentView)redraw();});
