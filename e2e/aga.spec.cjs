@@ -84,16 +84,21 @@ test('responsive layouts fit narrow phones, tablets and wide desktop screens', a
   }
 });
 
-test('membership previews and strictly straight community have working links and correct limits',async({page})=>{
+test('verified subscription pricing and straight community have working links and correct limits',async({page})=>{
   await page.goto('/play/index.html#plus');
   await expect(page.getByText('$5.99 / month')).toBeVisible();
   await expect(page.getByText('$44.99 / month')).toBeVisible();
   await expect(page.getByText('10 saved looks', {exact:false})).toBeVisible();
-  await expect(page.getByText('Unlimited saved looks', {exact:false})).toBeVisible();
+  await expect(page.getByText('All available saved looks', {exact:false})).toBeVisible();
   await page.getByRole('button',{name:'Yearly'}).click();
   await expect(page.getByText('$59.99 / year')).toBeVisible();
   await expect(page.getByText('Save $11.89', {exact:false})).toBeVisible();
   await expect(page.getByText('Available monthly only.')).toBeVisible();
+  await expect(page.getByText('PayPal setup is pending.',{exact:false})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Log in to subscribe'})).toHaveCount(2);
+  await page.evaluate(()=>localStorage.setItem('afterglow-tier','vip'));
+  await page.reload();
+  await expect(page.getByText('PayPal setup is pending.',{exact:false})).toBeVisible();
   await page.getByRole('link',{name:'Straight Connections',exact:true}).click();
   await expect(page.getByRole('heading',{name:/Straight Connections · Heterosexual Dating/})).toBeVisible();
   await expect(page.getByRole('link',{name:/Straight Connections room queue/})).toBeVisible();
