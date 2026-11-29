@@ -30,7 +30,7 @@ Only the server-backed saved-outfit allowance is currently implemented: Free 1, 
     PUBLIC_ORIGIN=https://afterglowave.com
     ENABLE_PAYPAL_SUBSCRIPTIONS=true
 
-These settings enable **sandbox** approval flows; sandbox money is fake. For production after completion and approval, replace with live credentials/plan/webhook IDs, set PAYPAL_MODE=live and APPROVE_LIVE_BILLING=true. Production Node requires NODE_ENV=production, private durable database and HTTPS.
+These settings enable **sandbox** approval flows on a nonproduction staging app; sandbox money is fake. If GoDaddy forces NODE_ENV=production even for a restricted private preview, sandbox checkout stays disabled unless you set ALLOW_SANDBOX_CHECKOUT_ON_PRODUCTION=true **only on that access-restricted preview**, never on the public site. For live production after completion and approval, replace with live credentials/plan/webhook IDs, set PAYPAL_MODE=live and APPROVE_LIVE_BILLING=true. Production Node requires NODE_ENV=production, private durable database and HTTPS. Sandbox payment records are isolated and cannot grant privileges after switching to live mode.
 
 ## Required sandbox tests
 
