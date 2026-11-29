@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#180b27"><title>Club Rooms & Waitlist · AfterGlowAve</title>
+<style>
+:root{font:16px/1.5 "Avenir Next",system-ui,sans-serif;color:#fffafc;background:#12081f;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;min-width:0}
+a{color:#77f9e8}a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #7fffee;outline-offset:3px}
+header,main,footer{width:min(100% - 32px,1160px);margin:auto}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:15px 0 12px;border-bottom:1px solid #644671}
+.logo{display:inline-flex;align-items:center;gap:10px;color:#fff;font-size:clamp(1.15rem,2vw,1.6rem);font-weight:900;text-decoration:none}
+.logo img{width:clamp(105px,17vw,195px);height:auto}
+header nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header nav a{min-height:48px;display:inline-flex;align-items:center;padding:8px 13px;border:1px solid #694a7e;border-radius:10px;text-decoration:none}
+header nav a:last-child{color:#16091f;background:#77f9e8;font-weight:800}
+main{padding:clamp(22px,4vw,55px) 0}
+.eyebrow{letter-spacing:.16em;text-transform:uppercase;color:#77f9e8;font-size:.78rem;font-weight:850}
+h1{font-size:clamp(2.2rem,5.8vw,4.4rem);line-height:1.08;margin:4px 0 15px}
+p{max-width:66ch}h2{font-size:1.4rem;margin:0 0 8px}
+.panel{padding:clamp(18px,2.5vw,28px);background:#23112e;border:1px solid #6d497b;border-radius:20px;margin:20px 0}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+label{display:grid;gap:7px;font-weight:700}
+select{background:#170d27;color:#fff;border:1px solid #a178b4;padding:13px;border-radius:10px;min-height:52px;width:100%;font:inherit}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin:15px 0}
+button,.btn{font:800 1rem/1.4 inherit;display:inline-flex;justify-content:center;align-items:center;min-height:52px;padding:11px 19px;border:1px solid #8d63a2;border-radius:11px;background:#443055;color:#fff;cursor:pointer;text-decoration:none}
+button.primary{background:#72f6e2;color:#151022;border-color:#72f6e2}
+button[disabled]{opacity:.52;cursor:not-allowed}
+.rooms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.room{background:#1d1229;border:1px solid #705481;border-radius:17px;padding:23px;min-width:0}
+.room strong{display:block;font-size:clamp(1.1rem,2vw,1.5rem);margin-bottom:5px}
+.room.is-yours{border:3px solid #72f6e2;background:#12342f}
+.pill{font-weight:800;color:#89fbea}
+#notice{font-size:1.03rem;font-weight:700;min-height:1.5em;color:#83f8e9}
+#queue-status{margin:10px 0 0;font-size:1.06rem;font-weight:700}
+.muted{color:#d5c9e1}
+footer{padding:25px 0 55px;border-top:1px solid #63447c;color:#c9bad5}
+[hidden]{display:none!important}
+@media(max-width:710px){header,header nav{justify-content:center}.controls{grid-template-columns:1fr}.rooms{grid-template-columns:1fr}.room{padding:18px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+</style></head><body>
+<header><a class="logo" href="index.html" aria-label="AfterGlowAve Home"><img src="assets/aga-neon.webp" width="680" height="375" alt="AGA logo"><span>AfterGlowAve</span></a>
+<nav aria-label="Site navigation"><a href="index.html">Home</a><a href="play/index.html#straight">Straight connections</a><a href="account.html#login">Log In</a><a href="account.html#register">Join Now</a></nav></header>
+<main>
+<p class="eyebrow">AfterGlowAve · Club lounges</p><h1>Find your room.</h1>
+<p>Choose your city and community. Rooms are kept evenly filled, and if every seat is taken, you'll join a first-come, first-served queue. When a seat opens, your reservation moves into the room automatically while you're on this page.</p>
+<p class="muted"><strong>Preview notice:</strong> This feature reserves lobby seats only. Real-time video and member-to-member chat have not launched. Communities are self-selected; we do not verify sexual orientation.</p>
+<section class="panel" aria-label="Room selection">
+<div class="controls"><label for="city">City<select id="city"><option value="Charlotte">Charlotte</option></select></label>
+<label for="community">Community<select id="community">
+<option value="all">Everyone</option><option value="straight">Straight connections (heterosexual)</option>
+<option value="gay">Gay</option><option value="lesbian">Lesbian</option>
+<option value="bisexual">Bisexual</option><option value="asexual">Asexual</option><option value="trans">Transgender</option>
+</select></label></div>
+<div class="actions"><button class="primary" id="join" type="button">Join an available lounge</button><button id="leave" type="button" disabled>Leave room / queue</button></div>
+<p id="notice" role="status" aria-live="polite">Checking your account…</p><p id="queue-status" aria-live="polite"></p>
+<div id="auth-note" hidden><p>Please <a href="account.html#login">log in</a> or <a href="account.html#register">create an account</a> to reserve a lobby seat.</p></div>
+</section>
+<section aria-labelledby="rooms-heading"><h2 id="rooms-heading">Available lounges</h2><p class="muted">Each lounge has four seats. Occupancy updates every five seconds while this page is open.</p><div class="rooms" id="room-list" aria-live="polite"></div></section>
+</main><footer>© AfterGlowAve · Adult-only preview. Safety and live-video features are under development.</footer>
+<script>
+(()=>{'use strict';
+const byId=id=>document.getElementById(id);
+const city=byId('city'),community=byId('community'),join=byId('join'),leave=byId('leave');
+let signedIn=false,lastStatus='',busy=false;
+const params=new URLSearchParams(location.search);
+const allowed=['all','straight','gay','lesbian','bisexual','asexual','trans'];
+if(allowed.includes(params.get('community')))community.value=params.get('community');
+const preselect=params.get('city');
+function announce(msg){byId('notice').textContent=msg;}
+function refreshUrl(){history.replaceState(null,'','?city='+encodeURIComponent(city.value)+'&community='+encodeURIComponent(community.value));}
+async function request(url,method='GET',data){
+ const response=await fetch(url,{method,credentials:'same-origin',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined,cache:'no-store'});
+ const json=await response.json().catch(()=>({error:'Could not read server response'}));
+ if(!response.ok){const error=new Error(json.error||'Request failed');error.status=response.status;throw error;}
+ return json;
+}
+function show(snapshot){
+ const list=byId('room-list');list.replaceChildren();
+ for(const info of snapshot.rooms){
+  const el=document.createElement('article');el.className='room'+(snapshot.room===info.number?' is-yours':'');
+  const title=document.createElement('strong');title.textContent='Lounge '+info.number;
+  const count=document.createElement('p');count.textContent=info.occupied+' of '+info.capacity+' seats filled';
+  const avail=document.createElement('p');avail.className='pill';avail.textContent=info.available+' seats open';
+  el.append(title,count,avail);if(snapshot.room===info.number){const mine=document.createElement('p');mine.textContent='✓ Your assigned lounge';el.append(mine);}
+  list.append(el);
+ }
+ join.disabled=snapshot.status!=='not_joined';leave.disabled=snapshot.status==='not_joined';
+ const q=byId('queue-status');
+ if(snapshot.status==='queued'){
+  q.textContent='You are #'+snapshot.queuePosition+' in the queue. We will move you into a lounge as soon as a seat opens.';
+  announce('All lounges are full. Your place in line is reserved.');
+ }else if(snapshot.status==='admitted'){
+  q.textContent='You have been placed in Lounge '+snapshot.room+'.';
+  announce(lastStatus==='queued'?'A seat opened! You were automatically admitted to Lounge '+snapshot.room+'.':'You have a seat in Lounge '+snapshot.room+'.');
+ }else{q.textContent='';announce('Choose Join to reserve a room seat.');}
+ lastStatus=snapshot.status;
+}
+async function update(){
+ if(!signedIn||busy||document.hidden)return;
+ busy=true;
+ try{const snapshot=await request('/api/rooms?city='+encodeURIComponent(city.value)+'&community='+encodeURIComponent(community.value));show(snapshot);}
+ catch(e){announce(e.message);if(e.status===401){signedIn=false;join.disabled=true;leave.disabled=true;byId('auth-note').hidden=false;}}
+ finally{busy=false;}
+}
+async function send(method){
+ if(!signedIn||busy)return;busy=true;join.disabled=true;leave.disabled=true;
+ try{
+  const result=await request('/api/rooms/'+method,'POST',method==='join'?{city:city.value,community:community.value}:undefined);
+  if(method==='leave'){lastStatus='';byId('queue-status').textContent='';announce('You left the room queue.');}
+  else show(result);
+ }catch(e){announce(e.message);}finally{busy=false;if(method==='leave')update();}
+}
+join.addEventListener('click',()=>send('join'));leave.addEventListener('click',()=>send('leave'));
+async function changeSelection(){lastStatus='';refreshUrl();await update();}
+city.addEventListener('change',changeSelection);community.addEventListener('change',changeSelection);
+(async()=>{try{
+ const cities=await request('/api/cities');city.replaceChildren();
+ for(const name of cities.cities){const opt=document.createElement('option');opt.textContent=name;opt.value=name;city.add(opt);}
+ if(preselect&&cities.cities.includes(preselect))city.value=preselect;else city.value='Charlotte';
+ await request('/api/me');signedIn=true;byId('auth-note').hidden=true;refreshUrl();await update();
+ }catch(e){announce(e.status===401?'Please log in or create an account.':'Room service unavailable: '+e.message);join.disabled=true;leave.disabled=true;byId('auth-note').hidden=false;}})();
+setInterval(update,5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)update();});
+})();
+</script></body></html>
