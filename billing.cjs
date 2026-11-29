@@ -95,13 +95,14 @@ function createBilling({db,member,parse,reply,error}) {
        ||Number(plan.taxes?.percentage||0)!==0)throw Error('Unexpected PayPal additional charges');
   }
   async function reconcile(row){
+    if(row.status==='REFUNDED')return 'REFUNDED';
     const remote=await call('/v1/billing/subscriptions/'+encodeURIComponent(row.paypal_id));
     const plan=CATALOG[row.plan_key];
     const ownership=remote.custom_id===memberRef(row.member_id)&&remote.plan_id===planIds[row.plan_key];
     if(!ownership)throw Error('PayPal subscription ownership or plan mismatch');
     // ACTIVE alone is not proof of payment. Last payment must be present and nonzero.
     const amount=remote.billing_info?.last_payment?.amount;
-    const hasPayment=amount?.currency_code==='USD'&&Number(amount?.value)>0&&remote.billing_info?.last_payment?.time;
+    const hasPayment=amount?.currency_code==='USD'&&Math.round(Number(amount?.value)*100)===plan.cents&&remote.billing_info?.last_payment?.time;
     const status=remote.status==='ACTIVE'&&hasPayment?'ACTIVE_PAID':String(remote.status||'PENDING').slice(0,32);
     db.prepare('UPDATE subscriptions SET status=?,last_checked=?,last_payment_time=? WHERE paypal_id=?')
       .run(status,Date.now(),hasPayment?remote.billing_info.last_payment.time:null,row.paypal_id);
@@ -127,7 +128,7 @@ function createBilling({db,member,parse,reply,error}) {
       if(!Object.hasOwn(CATALOG,key))return error(res,400,'Choose an eligible paid plan');
       if(tierOf(user.id)!=='free')return error(res,409,'Already subscribed. Manage your current subscription.');
       const old=currentRow(user.id);
-      if(old?.status==='APPROVAL_PENDING'&&Date.now()-old.created_at<30*60*1000)return error(res,409,'Please finish your earlier PayPal approval or try again later.');
+      if(old&&['APPROVAL_PENDING','APPROVED','ACTIVE','SUSPENDED'].includes(old.status))return error(res,409,'Please finish or cancel your existing PayPal subscription before starting another.');
       await validatePlan(key);
       const subscription=await call('/v1/billing/subscriptions',{
         method:'POST',requestId:crypto.randomUUID(),
