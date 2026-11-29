@@ -14,7 +14,7 @@ test('PayPal sandbox checkout never grants access until a verified paid subscrip
     PAYPAL_PLUS_YEARLY_PLAN_ID:'P-PLUSYEAR',
     PAYPAL_VIP_MONTHLY_PLAN_ID:'P-VIPMONTH'
   };
-  const before=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]]));
+  const before=Object.fromEntries([...Object.keys(env),'NODE_ENV','APPROVE_LIVE_BILLING'].map(k=>[k,process.env[k]]));
   Object.assign(process.env,env);
   const originalFetch=global.fetch;
   let remoteStatus='APPROVAL_PENDING',paid=false,cancelled=false,verification='FAILURE',nextId='I-SANDBOX1';
@@ -58,6 +58,11 @@ test('PayPal sandbox checkout never grants access until a verified paid subscrip
     assert.equal((await call('/api/billing/confirm','POST')).data.tier,'free');
     paid=true; // Provider confirms a matching paid invoice.
     assert.equal((await call('/api/billing/confirm','POST')).data.tier,'plus');
+    // A sandbox subscription must NEVER grant live privileges after production cutover.
+    process.env.PAYPAL_MODE='live';process.env.NODE_ENV='production';process.env.APPROVE_LIVE_BILLING='true';
+    const live=createBilling({db,member,parse,reply,error});
+    assert.equal(live.tierOf(1),'free');
+    process.env.PAYPAL_MODE='sandbox';delete process.env.APPROVE_LIVE_BILLING;delete process.env.NODE_ENV;
     for(let i=0;i<10;i++)assert.equal((await call('/api/looks','POST',{look:i})).status,200);
     assert.equal((await call('/api/looks','POST',{look:10})).status,403);
     const badHeaders={'paypal-auth-algo':'SHA256withRSA','paypal-cert-url':'https://api-m.sandbox.paypal.com/test','paypal-transmission-id':'ABC123','paypal-transmission-sig':'FAKE','paypal-transmission-time':'2026-11-29T12:00:00Z'};
