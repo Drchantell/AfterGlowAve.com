@@ -16,7 +16,11 @@ const checkedId=id=>typeof id==='string'&&/^[A-Za-z0-9-]{6,100}$/.test(id);
 const memberRef=id=>'aga-member-'+id;
 
 function createBilling({db,member,parse,reply,error}) {
-  db.exec('CREATE TABLE IF NOT EXISTS subscriptions(paypal_id TEXT PRIMARY KEY, member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, plan_key TEXT NOT NULL, status TEXT NOT NULL, last_payment_time TEXT, last_checked INTEGER NOT NULL, created_at INTEGER NOT NULL)');
+  db.exec('CREATE TABLE IF NOT EXISTS subscriptions(paypal_id TEXT PRIMARY KEY, member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, plan_key TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'sandbox', status TEXT NOT NULL, last_payment_time TEXT, last_checked INTEGER NOT NULL, created_at INTEGER NOT NULL)');
+  // Older preview installations may already have a subscription table without environment isolation.
+  if(!db.prepare('PRAGMA table_info(subscriptions)').all().some(x=>x.name==='mode')){
+    db.exec("ALTER TABLE subscriptions ADD COLUMN mode TEXT NOT NULL DEFAULT 'sandbox'");
+  }
   db.exec('CREATE INDEX IF NOT EXISTS subscription_member_idx ON subscriptions(member_id,created_at)');
   db.exec('CREATE TABLE IF NOT EXISTS billing_events(event_id TEXT PRIMARY KEY,received_at INTEGER NOT NULL)');
   db.exec('CREATE TABLE IF NOT EXISTS member_looks(member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, look INTEGER NOT NULL CHECK(look BETWEEN 0 AND 13), PRIMARY KEY(member_id,look))');
@@ -33,7 +37,9 @@ function createBilling({db,member,parse,reply,error}) {
     ...Object.entries(CATALOG).filter(([key])=>!planIds[key]).map(([,c])=>c.env),
     ...(!origin.startsWith('https://')?['PUBLIC_ORIGIN (HTTPS)']:[])];
   const requested=process.env.ENABLE_PAYPAL_SUBSCRIPTIONS==='true';
-  const approved=mode==='sandbox'||(isProduction&&process.env.APPROVE_LIVE_BILLING==='true');
+  // Sandbox records cannot become paid entitlements when a deployment switches to live.
+  const approved=mode==='sandbox'?(!isProduction||process.env.ALLOW_SANDBOX_CHECKOUT_ON_PRODUCTION==='true'):
+    (isProduction&&process.env.APPROVE_LIVE_BILLING==='true');
   const ready=requested&&approved&&missing.length===0;
   let accessToken='',expiresAt=0;
 
@@ -67,9 +73,9 @@ function createBilling({db,member,parse,reply,error}) {
     if(!response.ok)throw Error('PayPal rejected the request ('+response.status+').');
     return response.json();
   }
-  const currentRow=userId=>db.prepare('SELECT * FROM subscriptions WHERE member_id=? ORDER BY created_at DESC LIMIT 1').get(userId);
+  const currentRow=userId=>db.prepare('SELECT * FROM subscriptions WHERE member_id=? AND mode=? ORDER BY created_at DESC LIMIT 1').get(userId,mode);
   const tierOf=userId=>{
-    const row=db.prepare("SELECT plan_key FROM subscriptions WHERE member_id=? AND status='ACTIVE_PAID' ORDER BY created_at DESC LIMIT 1").get(userId);
+    const row=db.prepare("SELECT plan_key FROM subscriptions WHERE member_id=? AND mode=? AND status='ACTIVE_PAID' ORDER BY created_at DESC LIMIT 1").get(userId,mode);
     return row?.plan_key&&CATALOG[row.plan_key]?CATALOG[row.plan_key].tier:'free';
   };
   function snapshot(userId){
@@ -141,8 +147,8 @@ function createBilling({db,member,parse,reply,error}) {
       if(!checkedId(subscription.id)||!approval)throw Error('PayPal did not return a valid approval URL');
       const dest=new URL(approval);
       if(dest.protocol!=='https:'||!['www.paypal.com','www.sandbox.paypal.com'].includes(dest.hostname))throw Error('PayPal approval URL is invalid');
-      db.prepare('INSERT INTO subscriptions(paypal_id,member_id,plan_key,status,last_payment_time,last_checked,created_at) VALUES(?,?,?, ?,NULL,?,?)')
-        .run(subscription.id,user.id,key,'APPROVAL_PENDING',Date.now(),Date.now());
+      db.prepare('INSERT INTO subscriptions(paypal_id,member_id,plan_key,mode,status,last_payment_time,last_checked,created_at) VALUES(?,?,?,?,?,NULL,?,?)')
+        .run(subscription.id,user.id,key,mode,'APPROVAL_PENDING',Date.now(),Date.now());
       return reply(res,200,{approvalUrl:approval,subscriptionId:subscription.id,plan:key});
     }
     if(route==='/api/billing/confirm'&&method==='POST'){
@@ -197,7 +203,7 @@ function createBilling({db,member,parse,reply,error}) {
     const event=String(body.event_type||''),reference=
       event.startsWith('BILLING.SUBSCRIPTION.')?body.resource?.id:body.resource?.billing_agreement_id;
     if(checkedId(reference)){
-      const row=db.prepare('SELECT * FROM subscriptions WHERE paypal_id=?').get(reference);
+      const row=db.prepare('SELECT * FROM subscriptions WHERE paypal_id=? AND mode=?').get(reference,mode);
       if(row){
         if(event==='PAYMENT.SALE.REFUNDED'){
           db.prepare("UPDATE subscriptions SET status='REFUNDED',last_checked=? WHERE paypal_id=?").run(Date.now(),reference);
