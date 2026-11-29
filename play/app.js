@@ -233,7 +233,7 @@ function homeView() {
         <h1 id="home-heading" tabindex="-1">Meet me on <em>the Ave.</em></h1>
         <p>Pick a city. Meet face to face. Plan a rooftop night, trade icebreakers, and try the video lounge.</p>
         <div class="actions">${link("Explore the cities", "#explore")}${link("Play together", "#club", "ghost", "game")}
-          ${button("Turn on the DJ", "soundtrack", "primary", "music", 'data-track-city="ave-mix"')}
+          ${button("Turn on the DJ", "soundtrack", "primary", "music", 'data-track-city="ave-mix" data-hero-dj')}
           <a class="button button-soft" href="../account.html#register">Join Now</a></div>
 
       </div>
@@ -350,7 +350,8 @@ function updateSoundtrackButtons() {
     const countryPreview = control.hasAttribute("data-country-track");
     const city = cities[control.dataset.trackCity];
     const label = control.dataset.trackCity === "ave-mix" ? "the Ave mashup" : countryPreview ? city.name + " · " + city.soundtrack.genre : "soundtrack";
-    control.innerHTML = `${playing ? "Pause" : "Play"} ${label}${icon(playing ? "pause" : "music")}`;
+    const caption = control.hasAttribute("data-hero-dj") ? (playing ? "Pause the DJ" : "Turn on the DJ") : (playing ? "Pause " : "Play ") + label;
+    control.innerHTML = `${caption}${icon(playing ? "pause" : "music")}`;
   });
   app.querySelectorAll('[data-action="music-mute"]').forEach(control => {
     control.innerHTML = `${soundtrackAudio.muted ? "Unmute" : "Mute"}${icon(soundtrackAudio.muted ? "music" : "pause")}`;
