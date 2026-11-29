@@ -101,3 +101,32 @@ test('room booking and music preview pages are reachable',async()=>{
   assert.equal(response.status,200,route);
  }
 });
+
+test('billing routes fail closed without PayPal credentials and do not grant a paid tier',async()=>{
+ const conf=await api('/api/billing/config');
+ assert.equal(conf.status,200);
+ const catalog=await conf.json();
+ assert.equal(catalog.enabled,false);
+ assert.equal(catalog.plans.plus_monthly.amount,'5.99');
+ assert.equal(catalog.plans.plus_yearly.amount,'59.99');
+ assert.equal(catalog.plans.vip_monthly.amount,'44.99');
+ assert.equal((await api('/api/billing/me')).status,401);
+ assert.equal((await api('/api/looks')).status,401);
+ const email='billing-test-'+Date.now()+'@example.test';
+ const register=await api('/api/register','POST',{displayName:'Billing Test Member',email,password:'LongTestPassword123!',adultConfirmed:true});
+ assert.equal(register.status,201);
+ const cookie=register.headers.get('set-cookie').split(';')[0];
+ const status=await api('/api/billing/me','GET',null,cookie);
+ assert.equal(status.status,200);
+ assert.equal((await status.json()).tier,'free');
+ const blocked=await api('/api/billing/checkout','POST',{planKey:'vip_monthly'},cookie);
+ assert.equal(blocked.status,503);
+ const stillFree=await api('/api/billing/me','GET',null,cookie);
+ assert.equal((await stillFree.json()).tier,'free');
+ let result=await api('/api/looks','POST',{look:0},cookie);assert.equal(result.status,200);
+ result=await api('/api/looks','POST',{look:1},cookie);assert.equal(result.status,403);
+ result=await api('/api/looks','GET',null,cookie);assert.deepEqual((await result.json()).looks,[0]);
+ result=await api('/api/looks','DELETE',{look:0},cookie);assert.equal(result.status,200);
+ result=await api('/api/looks','POST',{look:1},cookie);assert.equal(result.status,200);
+ result=await api('/api/looks','POST',{look:99},cookie);assert.equal(result.status,400);
+});
