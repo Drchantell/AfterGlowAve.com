@@ -54,6 +54,7 @@ article{padding:clamp(22px,2.3vw,36px)}
 @media(max-width:700px){header{flex-direction:column;justify-content:center;text-align:center;padding-inline:16px}nav{justify-content:center}.brand img{width:clamp(130px,36vw,200px)}main{padding-inline:18px}.hero img{width:min(100%,570px)}.actions .button{flex:1 1 180px}section{padding-block:1.5rem}}
 @media(max-width:375px){.brand{flex-wrap:wrap;justify-content:center}.brand img{width:min(100%,175px)}.actions .button{flex-basis:100%}}
 
+ .sound-preview{background:#20102e;border:1px solid #6f498a;border-radius:20px;padding:clamp(22px,4vw,38px);margin:24px 0;text-align:center}.sound-preview audio{display:block;width:min(100%,590px);margin:18px auto}.sound-preview p{margin-inline:auto}
 </style>
 </head>
 <body>
@@ -64,6 +65,10 @@ article{padding:clamp(22px,2.3vw,36px)}
       <a href="cities.html">Cities</a>
       <a href="arcade.html">Arcade</a>
       <a href="account.html">My Account</a>
+      <a href="rooms.html">Rooms &amp; Queue</a>
+      <a href="play/index.html#straight">Straight Connections</a>
+      <a href="account.html#login">Log In</a>
+      <a href="account.html#register">Join Now</a>
       <a href="#experience">Experience</a>
       <a href="play/index.html#communities">Communities</a>
       <a href="play/index.html#plus">Membership</a>
@@ -79,7 +84,13 @@ article{padding:clamp(22px,2.3vw,36px)}
         <a class="button" href="cities.html">Explore Cities</a>
         <a class="button secondary" href="arcade.html">Play Games</a>
         <a class="button secondary" href="play/index.html#plus">See Membership Plans</a>
+        <a class="button secondary" href="play/index.html#home">Explore the Animated Club</a>
       </div>
+    </section>
+    <section id="music" aria-label="AGA music player" class="sound-preview">
+      <h2>Hear the Ave</h2><p>Tap Play to hear an original reggae-style demo beat, or enter the animated club for the full DJ mix. Browsers require you to start the music yourself.</p>
+      <audio controls preload="none" aria-label="AGA demo reggae audio"><source src="play/assets/kingston-dub.mp3" type="audio/mpeg">Your browser does not support audio playback.</audio>
+      <p><a class="button" href="play/index.html#home">Open the full DJ booth</a></p>
     </section>
     <section id="experience" aria-labelledby="experience-title">
       <h2 id="experience-title">Your Avenue, Your Vibe</h2>
