@@ -61,7 +61,11 @@ footer{padding:25px 0 55px;border-top:1px solid #63447c;color:#c9bad5}
 (()=>{'use strict';
 const byId=id=>document.getElementById(id);
 const city=byId('city'),community=byId('community'),join=byId('join'),leave=byId('leave');
-let signedIn=false,lastStatus='',busy=false;
+let signedIn=false,lastStatus='',busy=false,lastSnapshot=null;
+function refreshControls(){
+ join.disabled=busy||!signedIn||!lastSnapshot||lastSnapshot.status!=='not_joined';
+ leave.disabled=busy||!signedIn||!lastSnapshot||lastSnapshot.status==='not_joined';
+}
 const params=new URLSearchParams(location.search);
 const allowed=['all','straight','gay','lesbian','bisexual','asexual','trans'];
 if(allowed.includes(params.get('community')))community.value=params.get('community');
@@ -75,6 +79,7 @@ async function request(url,method='GET',data){
  return json;
 }
 function show(snapshot){
+ lastSnapshot=snapshot;
  const list=byId('room-list');list.replaceChildren();
  for(const info of snapshot.rooms){
   const el=document.createElement('article');el.className='room'+(snapshot.room===info.number?' is-yours':'');
@@ -84,7 +89,7 @@ function show(snapshot){
   el.append(title,count,avail);if(snapshot.room===info.number){const mine=document.createElement('p');mine.textContent='✓ Your assigned lounge';el.append(mine);}
   list.append(el);
  }
- join.disabled=snapshot.status!=='not_joined';leave.disabled=snapshot.status==='not_joined';
+ refreshControls();
  const q=byId('queue-status');
  if(snapshot.status==='queued'){
   q.textContent='You are #'+snapshot.queuePosition+' in the queue. We will move you into a lounge as soon as a seat opens.';
@@ -97,18 +102,18 @@ function show(snapshot){
 }
 async function update(){
  if(!signedIn||busy||document.hidden)return;
- busy=true;
+ busy=true;refreshControls();
  try{const snapshot=await request('/api/rooms?city='+encodeURIComponent(city.value)+'&community='+encodeURIComponent(community.value));show(snapshot);}
  catch(e){announce(e.message);if(e.status===401){signedIn=false;join.disabled=true;leave.disabled=true;byId('auth-note').hidden=false;}}
- finally{busy=false;}
+ finally{busy=false;refreshControls();}
 }
 async function send(method){
- if(!signedIn||busy)return;busy=true;join.disabled=true;leave.disabled=true;
+ if(!signedIn||busy)return;busy=true;refreshControls();
  try{
   const result=await request('/api/rooms/'+method,'POST',method==='join'?{city:city.value,community:community.value}:undefined);
-  if(method==='leave'){lastStatus='';byId('queue-status').textContent='';announce('You left the room queue.');}
+  if(method==='leave'){lastStatus='';lastSnapshot={status:'not_joined'};byId('queue-status').textContent='';announce('You left the room queue.');}
   else show(result);
- }catch(e){announce(e.message);}finally{busy=false;if(method==='leave')update();}
+ }catch(e){announce(e.message);}finally{busy=false;refreshControls();if(method==='leave')update();}
 }
 join.addEventListener('click',()=>send('join'));leave.addEventListener('click',()=>send('leave'));
 async function changeSelection(){lastStatus='';refreshUrl();await update();}
