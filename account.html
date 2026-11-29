@@ -17,9 +17,10 @@ input,select,textarea{min-height:50px}
 button{min-height:52px}
 @media(max-width:600px){header{gap:8px;text-align:center}header a{min-height:48px;display:inline-flex;align-items:center}.aga-page-logo{width:clamp(145px,49vw,230px)!important}form,.panel{padding:18px}}
 
-</style><style>.aga-page-logo{display:inline-block;width:clamp(120px,24vw,210px);height:auto;vertical-align:middle;object-fit:contain;filter:drop-shadow(0 0 13px #ee33ad4b)}@media(max-width:500px){.aga-page-logo{width:clamp(96px,28vw,150px)}}</style></head><body><header><a href="index.html"><img class="aga-page-logo" src="assets/aga-neon.webp" width="680" height="375" alt="AGA logo"> ← AGA Home</a> · <a href="cities.html">Browse Cities</a> · <a href="arcade.html">Arcade</a></header>
+ .auth-jump{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}.auth-jump a{display:inline-flex;align-items:center;min-height:50px;padding:9px 18px;border-radius:10px;background:#50336c;color:#fff;text-decoration:none;font-weight:800}form:target{outline:3px solid #70e6df;scroll-margin-top:25px}
+</style><style>.aga-page-logo{display:inline-block;width:clamp(120px,24vw,210px);height:auto;vertical-align:middle;object-fit:contain;filter:drop-shadow(0 0 13px #ee33ad4b)}@media(max-width:500px){.aga-page-logo{width:clamp(96px,28vw,150px)}}</style></head><body><header><a href="index.html"><img class="aga-page-logo" src="assets/aga-neon.webp" width="680" height="375" alt="AGA logo"> ← AGA Home</a> · <a href="cities.html">Browse Cities</a> · <a href="arcade.html">Arcade</a> · <a href="rooms.html">Rooms</a> · <a href="#login">Log In</a> · <a href="#register">Join Now</a></header>
 <main><h1>My AfterGlowAve</h1><p>Adult members can create an account and save favorite cities. Payments and live member video calls are not enabled.</p><p id="status" role="status" aria-live="polite"></p>
-<div id="guest">
+<div class="auth-jump" id="auth-jump"><a href="#login">Log In</a><a href="#register">Join Now</a></div><div id="guest">
 <form id="register"><h2>Create an account</h2><label for="reg-name">Display name</label><input id="reg-name" name="name" maxlength="60" required autocomplete="nickname">
 <label for="reg-email">Email</label><input id="reg-email" name="email" type="email" required autocomplete="email">
 <label for="reg-password">Password (at least 12 characters)</label><input id="reg-password" name="password" type="password" minlength="12" maxlength="128" required autocomplete="new-password">
@@ -41,6 +42,6 @@ byId('login').addEventListener('submit',async e=>{e.preventDefault();const f=new
 byId('logout').addEventListener('click',async()=>{try{await request('/api/logout','POST');message('Signed out.');await init();}catch(e){message(e.message);}});
 byId('save').addEventListener('submit',async e=>{e.preventDefault();const city=byId('city').value;try{await request('/api/saved-cities','POST',{city});await loadSaved();message(city+' saved.');}catch(err){message(err.message);}});
 byId('report').addEventListener('submit',async e=>{e.preventDefault();try{const result=await request('/api/report','POST',{category:byId('category').value,details:byId('details').value});e.target.reset();message(result.message);}catch(err){message(err.message);}});
-(async()=>{try{const j=await request('/api/cities');for(const city of j.cities){const o=document.createElement('option');o.textContent=city;o.value=city;byId('city').append(o);}}catch(e){message('Account API is unavailable. Use the Node server to enable accounts.');}await init();})();
+(async()=>{try{const j=await request('/api/cities');for(const city of j.cities){const o=document.createElement('option');o.textContent=city;o.value=city;byId('city').append(o);}}catch(e){message('Account API is unavailable. Use the Node server to enable accounts.');}await init();focusAccountSection();})();
 })();
 </script></body></html>
