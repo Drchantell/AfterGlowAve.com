@@ -59,8 +59,48 @@ function readLocal(key,fallback) {
 function saveLocal(key,value) {
   try {localStorage.setItem("afterglow-"+key,JSON.stringify(value));} catch {}
 }
-const savedTier = readLocal("tier", "free");
-export let tier = Object.hasOwn(membershipPlans, savedTier) ? savedTier : "free";
+// The actual membership tier is read from the authenticated server session;
+// never accept a browser localStorage value as proof of a purchase.
+export let tier = "free";
+let memberLoggedIn = false;
+let billingReady = false;
+let billingMode = "sandbox";
+let billingStatus = "FREE";
+let membershipMessage = "";
+export async function refreshMembership(){
+  try {
+    const configResponse = await fetch("/api/billing/config",{credentials:"same-origin",cache:"no-store"});
+    if(!configResponse.ok) throw Error("Billing API unavailable");
+    const config=await configResponse.json();
+    billingReady=Boolean(config.enabled);
+    billingMode=config.mode;
+    const response=await fetch("/api/billing/me",{credentials:"same-origin",cache:"no-store"});
+    if(response.status===401){memberLoggedIn=false;tier="free";savedLooks=[];billingStatus="FREE";return;}
+    if(!response.ok)throw Error("Could not verify membership");
+    const profile=await response.json();
+    memberLoggedIn=true;tier=Object.hasOwn(membershipPlans,profile.tier)?profile.tier:"free";
+    billingStatus=profile.status;
+    const looksResponse=await fetch("/api/looks",{credentials:"same-origin",cache:"no-store"});
+    if(looksResponse.ok){const data=await looksResponse.json();savedLooks=Array.isArray(data.looks)?data.looks.filter(validLook):[];}
+    membershipMessage="";
+  }catch(e){memberLoggedIn=false;tier="free";billingReady=false;billingStatus="UNVERIFIED";savedLooks=[];
+    membershipMessage="Membership verification is unavailable. Paid access is disabled until the server responds.";}
+}
+export async function beginSubscription(key){
+  if(!memberLoggedIn){location.href="../account.html#login";return "Please sign in first.";}
+  if(!billingReady)return "PayPal checkout is not yet configured. No payment was taken.";
+  if(tier!=="free")return "You already have a verified membership. Use My Account to manage it.";
+  try{
+    const response=await fetch("/api/billing/checkout",{method:"POST",credentials:"same-origin",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify({planKey:key})});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.error||"Checkout failed");
+    const target=new URL(data.approvalUrl);
+    if(target.protocol!=="https:"||!["www.paypal.com","www.sandbox.paypal.com"].includes(target.hostname))throw Error("Unexpected checkout destination");
+    location.assign(target.href);
+    return "Opening PayPal secure checkout…";
+  }catch(e){return e.message||"PayPal checkout unavailable";}
+}
 let cycle = readLocal("cycle","monthly") === "yearly" ? "yearly" : "monthly";
 const looks = [
   {name:"Rooftop denim",color:"#738fb8",cut:"jacket"},
@@ -81,8 +121,7 @@ const looks = [
 const validLook = n => Number.isInteger(n) && Boolean(looks[n]);
 let worn = readLocal("worn",0);
 if (!validLook(worn)) worn=0;
-let savedLooks=readLocal("looks",[]);
-savedLooks=Array.isArray(savedLooks)?[...new Set(savedLooks.filter(validLook))]:[];
+let savedLooks=[];
 let closetNote="";
 let pours={};
 let shelfItem=0;
@@ -98,23 +137,34 @@ const merch=[
   ["Pocket cases","A brushed copper finish and a clasp that snaps shut.","▣"]
 ];
 export function membershipPanel() {
-  const plans = Object.entries(membershipPlans).map(([key,p]) => {
-    const yearly = key === "plus" && cycle === "yearly";
-    const price = yearly ? p.yearly : p.monthly;
-    const unit = yearly ? "year" : "month";
-    const looksText = key === "free" ? "1 free saved look" : p.looks === Infinity ? "Unlimited saved looks" : p.looks + " saved looks";
-    const features = looksText + " · Access to all club floors and games" + (key !== "free" ? " · Mutual contact exchange after your first icebreaker meetup (preview only)" : "");
-    return `<article class="membership-card"><h2>${p.name}</h2><strong>$${price.toFixed(2)} / ${unit}</strong>
-      ${key === "plus" && yearly ? '<p>Save $11.89 compared with 12 monthly payments.</p>' : ""}
-      ${key === "vip" ? '<p>Available monthly only.</p>' : ""}
-      <p>${features}</p>
-      ${tier === key ? '<strong>Selected preview plan</strong>' : action("Preview " + p.name, "tier", key)}
-      <a class="button button-primary" href="../account.html#register">Join now</a></article>`;
+  const plans=Object.entries(membershipPlans).map(([key,p])=>{
+    const yearly=key==="plus"&&cycle==="yearly";
+    const planKey=key==="plus"?(yearly?"plus_yearly":"plus_monthly"):"vip_monthly";
+    const price=yearly?p.yearly:p.monthly;
+    const unit=yearly?"year":"month";
+    const saved=key==="free"?"1 saved look":key==="vip"?"All available saved looks":"10 saved looks";
+    const benefits=saved+" · Current club floors and games";
+    const buttonContent=key==="free"?'<a class="button button-primary" href="../account.html#register">Join Free</a>':
+      !memberLoggedIn?'<a class="button button-primary" href="../account.html#login">Log in to subscribe</a>':
+      tier!=="free"?'<a class="button button-soft" href="../account.html">Manage Membership</a>':
+      `<button class="button button-primary" type="button" data-action="club-checkout" data-value="${planKey}" ${billingReady?"":'disabled aria-disabled="true"'}>${billingReady?"Subscribe with PayPal":"Payment connection pending"}</button>`;
+    return `<article class="membership-card"><h2>${p.name}</h2>
+      <strong>$${price.toFixed(2)} / ${unit}</strong>
+      ${yearly?'<p>Save $11.89 versus monthly Plus.</p>':""}
+      ${key==="vip"?'<p>Available monthly only.</p>':""}
+      <p>${benefits}</p>
+      ${tier===key&&memberLoggedIn?'<strong>Your verified membership</strong>':""}
+      ${buttonContent}</article>`;
   }).join("");
-  return `<div class="membership"><p class="eyebrow">SUBSCRIPTION PREVIEW · USD · NO PAYMENT TAKEN</p>
+  return `<div class="membership"><p class="eyebrow">AFTERGLOWAVE MEMBERSHIPS · USD</p>
+    <p role="status" class="membership-status">${membershipMessage||(
+      !billingReady?"PayPal setup is pending. Payments are unavailable; no charge will be made.":
+      memberLoggedIn?"Current verified membership: "+tier.toUpperCase()+" · "+billingStatus:
+      "Log in or create an account to subscribe.")}</p>
     <div class="actions">${["monthly","yearly"].map(c=>selectButton(c==="monthly"?"Monthly":"Yearly","cycle",c,cycle===c)).join("")}</div>
     <div class="duo-grid membership-grid">${plans}</div>
-    <p>Plans shown are previews. Actual purchases, live video calls and member-to-member contact exchange are not yet active.</p></div>`;
+    <p>Subscriptions unlock the saved-outfit allowance shown above. Real two-way video and contact exchange are not yet available and are not included as active benefits. Payments are processed by PayPal when checkout is enabled.</p>
+    <p><a href="../account.html">Manage membership and cancellation</a></p></div>`;
 }
 
 function selectButton(label,id,v,selected) {
@@ -123,7 +173,7 @@ function selectButton(label,id,v,selected) {
 function closet() {
   const look=looks[worn];
   return `<article class="play-stage"><div class="garment ${look.cut}" style="--fabric:${look.color}" aria-hidden="true"></div><h2>${look.name}</h2><p>Choose an outfit to wear around the club.</p><div class="actions">${looks.map((l,i)=>selectButton(l.name,"wear",i,i===worn)).join("")}</div>
-  ${action(savedLooks.includes(worn)?"Remove saved look":"Save this look","save-look")}<p role="status">${closetNote || "Saved on this device: "+savedLooks.length+" / "+(membershipPlans[tier].looks===Infinity?"unlimited":membershipPlans[tier].looks)}</p>
+  ${action(savedLooks.includes(worn)?"Remove saved look":"Save this look","save-look")}<p role="status">${closetNote || (memberLoggedIn?"Saved to your account: ":"Sign in to save outfits · ")+savedLooks.length+" / "+(membershipPlans[tier].looks===Infinity?"all available":membershipPlans[tier].looks)}</p>
   ${savedLooks.length?`<div><p class="eyebrow">SAVED LOOKS</p><div class="actions">${savedLooks.map(i=>action(looks[i].name,"wear",i)).join("")}</div></div>`:""}<a class="text-link" href="#plus">Membership options →</a></article>`;
 }
 const drinks=["Blackberry fizz","Ginger lime spritz","Sparkling water"];
@@ -138,16 +188,23 @@ function smokeShop() {
   const item=merch[shelfItem];
   return `<article class="play-stage shop-room"><p class="eyebrow">VIRTUAL ACCESSORY GALLERY</p><h2>Smoke &amp; Glass</h2><div class="actions">${merch.map((m,i)=>selectButton(m[0],"shelf",i,shelfItem===i)).join("")}</div><div class="shelf-item" aria-hidden="true">${item[2]}</div><h3>${item[0]}</h3><p>${item[1]}</p></article>`;
 }
-export function clubAction(id,value,cityId) {
+export async function clubAction(id,value,cityId) {
   const i=Number(value);
-  if (id==="tier" && Object.hasOwn(membershipPlans,value)) { tier=value; saveLocal("tier",tier); closetNote=""; return; }
+  if (id==="tier") {closetNote="Membership upgrades require confirmed PayPal payment.";return;}
   if (id==="cycle" && ["monthly","yearly"].includes(value)) { cycle=value; saveLocal("cycle",cycle); return; }
   if (id==="wear" && validLook(i)) {worn=i; saveLocal("worn",i); closetNote="Wearing "+looks[i].name+"."; return;}
   if (id==="save-look") {
-    if(savedLooks.includes(worn)) savedLooks=savedLooks.filter(n=>n!==worn);
-    else if(savedLooks.length<membershipPlans[tier].looks) savedLooks.push(worn);
-    else {closetNote="Your saved slots are full. Remove a saved look to make room.";return;}
-    saveLocal("looks",savedLooks);closetNote="Saved looks: "+savedLooks.length+".";return;
+    if(!memberLoggedIn){closetNote="Log in or join now to save an outfit to your account.";return;}
+    const remove=savedLooks.includes(worn);
+    try{
+      const response=await fetch("/api/looks",{method:remove?"DELETE":"POST",credentials:"same-origin",
+        headers:{"Content-Type":"application/json"},body:JSON.stringify({look:worn})});
+      const data=await response.json();
+      if(!response.ok)throw Error(data.error||"Unable to save outfit");
+      savedLooks=Array.isArray(data.looks)?data.looks.filter(validLook):[];
+      closetNote=remove?"Outfit removed from your account.":"Outfit saved to your account.";
+    }catch(e){closetNote=e.message||"Outfit service unavailable";}
+    return;
   }
   if (id==="pour" && drinks[i]) {pours[cityId]=i;return;}
   if (id==="shelf" && merch[i]) {shelfItem=i;return;}
