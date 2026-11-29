@@ -1,5 +1,6 @@
 'use strict';
 const {createRoomQueue}=require('./rooms.cjs');
+const {createBilling}=require('./billing.cjs');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
 const ROOT=__dirname,PORT=Number(process.env.PORT||3000),PROD=process.env.NODE_ENV==='production';
@@ -52,12 +53,14 @@ function begin(res,p){const t=crypto.randomBytes(32).toString('hex');db.prepare(
 function valid(s,n){return typeof s==='string'&&s.trim().length>0&&s.trim().length<=n;}
 function email(s){return typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);}
 const rooms=createRoomQueue({db,member,parse,reply,error,cities:CITIES});
+const billing=createBilling({db,member,parse,reply,error});
 async function api(req,res,url){
 const route=url.pathname,method=req.method;
 if(route==='/api/health'&&method==='GET')return reply(res,200,{ok:true,service:'AGA'});
 if(limited(req))return error(res,429,'Too many requests');
 if(!['GET','HEAD'].includes(method)&&req.headers.origin&&req.headers.origin!==(process.env.PUBLIC_ORIGIN||((PROD?'https':'http')+'://'+req.headers.host)))return error(res,403,'Origin not allowed');
 if(route==='/api/rooms'||route.startsWith('/api/rooms/'))return rooms.handle(req,res,url);
+if(route.startsWith('/api/billing/')||route==='/api/looks')return billing.handle(req,res,url);
 if(route==='/api/register'&&method==='POST'){const b=await parse(req),name=b.displayName,emailAddress=typeof b.email==='string'?b.email.trim().toLowerCase():'';
 if(!valid(name,60)||!email(emailAddress)||typeof b.password!=='string'||b.password.length<12||b.password.length>128||b.adultConfirmed!==true)return error(res,400,'Valid name, email, 12-character minimum password and 18+ confirmation required');
 if(db.prepare('SELECT id FROM members WHERE email=?').get(emailAddress))return error(res,409,'Account already exists');
