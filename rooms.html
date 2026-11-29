@@ -22,7 +22,7 @@ p{max-width:66ch}h2{font-size:1.4rem;margin:0 0 8px}
 label{display:grid;gap:7px;font-weight:700}
 select{background:#170d27;color:#fff;border:1px solid #a178b4;padding:13px;border-radius:10px;min-height:52px;width:100%;font:inherit}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin:15px 0}
-button,.btn{font:800 1rem/1.4 inherit;display:inline-flex;justify-content:center;align-items:center;min-height:52px;padding:11px 19px;border:1px solid #8d63a2;border-radius:11px;background:#443055;color:#fff;cursor:pointer;text-decoration:none}
+button,.btn{font-family:inherit;font-size:1rem;font-weight:800;line-height:1.4;display:inline-flex;justify-content:center;align-items:center;min-height:52px;padding:11px 19px;border:1px solid #8d63a2;border-radius:11px;background:#443055;color:#fff;cursor:pointer;text-decoration:none}
 button.primary{background:#72f6e2;color:#151022;border-color:#72f6e2}
 button[disabled]{opacity:.52;cursor:not-allowed}
 .rooms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
@@ -51,7 +51,7 @@ footer{padding:25px 0 55px;border-top:1px solid #63447c;color:#c9bad5}
 <option value="gay">Gay</option><option value="lesbian">Lesbian</option>
 <option value="bisexual">Bisexual</option><option value="asexual">Asexual</option><option value="trans">Transgender</option>
 </select></label></div>
-<div class="actions"><button class="primary" id="join" type="button">Join an available lounge</button><button id="leave" type="button" disabled>Leave room / queue</button></div>
+<div class="actions"><button class="primary" id="join" type="button" disabled>Join an available lounge</button><button id="leave" type="button" disabled>Leave room / queue</button></div>
 <p id="notice" role="status" aria-live="polite">Checking your account…</p><p id="queue-status" aria-live="polite"></p>
 <div id="auth-note" hidden><p>Please <a href="account.html#login">log in</a> or <a href="account.html#register">create an account</a> to reserve a lobby seat.</p></div>
 </section>
