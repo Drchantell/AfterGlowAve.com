@@ -68,7 +68,7 @@ test('responsive layouts fit narrow phones, tablets and wide desktop screens', a
   test.setTimeout(90_000);
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: width < 600 ? 780 : 900 });
-    for (const route of ['/', '/cities.html', '/arcade.html', '/account.html', '/play/index.html#explore', '/play/arcade.html']) {
+    for (const route of ['/', '/cities.html', '/arcade.html', '/account.html', '/play/index.html#explore', '/play/arcade.html', '/rooms.html']) {
       await page.goto(route);
       await expect(page.locator('body')).toBeVisible();
       const size = await page.evaluate(() => ({
@@ -82,4 +82,48 @@ test('responsive layouts fit narrow phones, tablets and wide desktop screens', a
     const logoWidth = await page.locator('.hero-logo').evaluate(el => el.getBoundingClientRect().width);
     expect(logoWidth, 'The AGA homepage logo should be prominent').toBeGreaterThan(width < 600 ? 170 : 250);
   }
+});
+
+test('membership previews and strictly straight community have working links and correct limits',async({page})=>{
+  await page.goto('/play/index.html#plus');
+  await expect(page.getByText('$5.99 / month')).toBeVisible();
+  await expect(page.getByText('$44.99 / month')).toBeVisible();
+  await expect(page.getByText('10 saved looks', {exact:false})).toBeVisible();
+  await expect(page.getByText('Unlimited saved looks', {exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'Yearly'}).click();
+  await expect(page.getByText('$59.99 / year')).toBeVisible();
+  await expect(page.getByText('Save $11.89', {exact:false})).toBeVisible();
+  await expect(page.getByText('Available monthly only.')).toBeVisible();
+  await page.getByRole('link',{name:'Straight Connections',exact:true}).click();
+  await expect(page.getByRole('heading',{name:/Straight Connections · Heterosexual Dating/})).toBeVisible();
+  await expect(page.getByRole('link',{name:/Straight Connections room queue/})).toBeVisible();
+});
+test('login and join links are present, and room reservation works for a signed-in test member',async({page})=>{
+  await page.goto('/');
+  await expect(page.getByRole('link',{name:'Log In'})).toBeVisible();
+  await page.getByRole('link',{name:'Join Now'}).click();
+  await expect(page).toHaveURL(/account\.html#register/);
+  const email='room-ui-'+Math.random().toString(36).slice(2)+'@example.test';
+  await page.getByLabel('Display name').fill('Room UI Tester');
+  await page.locator('#reg-email').fill(email);
+  await page.locator('#reg-password').fill('RoomUITestPassword1234!');
+  await page.getByLabel(/I confirm I am 18/).check();
+  await page.getByRole('button',{name:'Create account'}).click();
+  await expect(page.getByRole('heading',{name:'Welcome, Room UI Tester'})).toBeVisible();
+  await page.goto('/rooms.html?city=Charlotte&community=straight');
+  await expect(page.locator('#community')).toHaveValue('straight');
+  await page.getByRole('button',{name:'Join an available lounge'}).click();
+  await expect(page.locator('#queue-status')).toContainText('You have been placed in Lounge');
+  await expect(page.locator('.room.is-yours')).toHaveCount(1);
+  await page.getByRole('button',{name:'Leave room / queue'}).click();
+  await expect(page.locator('#queue-status')).toBeEmpty();
+});
+test('homepage offers usable opt-in music instead of browser-blocked autoplay',async({page})=>{
+  await page.goto('/');
+  await expect(page.locator('#music audio')).toHaveCount(1);
+  await expect(page.locator('#music source')).toHaveAttribute('src','play/assets/kingston-dub.mp3');
+  await page.goto('/play/index.html');
+  await expect(page.getByRole('button',{name:/Turn on the DJ/i})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Mute/i})).toBeVisible();
+  await expect(page.locator('[data-sound-volume]')).toHaveCount(1);
 });
