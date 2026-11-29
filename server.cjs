@@ -1,4 +1,5 @@
 'use strict';
+const {createRoomQueue}=require('./rooms.cjs');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
 const ROOT=__dirname,PORT=Number(process.env.PORT||3000),PROD=process.env.NODE_ENV==='production';
@@ -11,7 +12,7 @@ db.exec('CREATE TABLE IF NOT EXISTS members(id INTEGER PRIMARY KEY, display_name
 db.exec('CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, expires INTEGER NOT NULL)');
 db.exec('CREATE TABLE IF NOT EXISTS saved_cities(member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, city TEXT NOT NULL, PRIMARY KEY(member_id,city))');
 db.exec('CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, category TEXT NOT NULL, details TEXT NOT NULL, created INTEGER NOT NULL)');
-const pages={'/':'index.html','/index.html':'index.html','/cities.html':'cities.html','/arcade.html':'arcade.html','/account.html':'account.html','/assets/aga-neon.webp':'assets/aga-neon.webp'};
+const pages={'/':'index.html','/index.html':'index.html','/cities.html':'cities.html','/arcade.html':'arcade.html','/account.html':'account.html','/rooms.html':'rooms.html','/assets/aga-neon.webp':'assets/aga-neon.webp'};
 const playTypes = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.mp3':'audio/mpeg','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml'};
 pages['/play/'] = 'play/index.html';
 for (const directory of ['play', 'play/assets']) {
@@ -40,11 +41,13 @@ function member(req){const t=token(req);if(!/^[0-9a-f]{64}$/.test(t))return null
 function begin(res,p){const t=crypto.randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions(token_hash,member_id,expires) VALUES(?,?,?)').run(hash(t),p.id,Date.now()+604800000);return {'Set-Cookie':cookie(t,604800)};}
 function valid(s,n){return typeof s==='string'&&s.trim().length>0&&s.trim().length<=n;}
 function email(s){return typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);}
+const rooms=createRoomQueue({db,member,parse,reply,error,cities:CITIES});
 async function api(req,res,url){
 const route=url.pathname,method=req.method;
 if(route==='/api/health'&&method==='GET')return reply(res,200,{ok:true,service:'AGA'});
 if(limited(req))return error(res,429,'Too many requests');
 if(!['GET','HEAD'].includes(method)&&req.headers.origin&&req.headers.origin!==(process.env.PUBLIC_ORIGIN||((PROD?'https':'http')+'://'+req.headers.host)))return error(res,403,'Origin not allowed');
+if(route==='/api/rooms'||route.startsWith('/api/rooms/'))return rooms.handle(req,res,url);
 if(route==='/api/register'&&method==='POST'){const b=await parse(req),name=b.displayName,emailAddress=typeof b.email==='string'?b.email.trim().toLowerCase():'';
 if(!valid(name,60)||!email(emailAddress)||typeof b.password!=='string'||b.password.length<12||b.password.length>128||b.adultConfirmed!==true)return error(res,400,'Valid name, email, 12-character minimum password and 18+ confirmation required');
 if(db.prepare('SELECT id FROM members WHERE email=?').get(emailAddress))return error(res,409,'Account already exists');
@@ -56,7 +59,7 @@ const actual=Buffer.from(pass(typeof b.password==='string'?b.password:'',p?.salt
 const expected=Buffer.from(p?.pass_hash||'00'.repeat(64),'hex');
 if(!p||!crypto.timingSafeEqual(actual,expected))return error(res,401,'Invalid email or password');
 return reply(res,200,{member:plain(p)},begin(res,p));}
-if(route==='/api/logout'&&method==='POST'){const t=token(req);if(/^[0-9a-f]{64}$/.test(t))db.prepare('DELETE FROM sessions WHERE token_hash=?').run(hash(t));return reply(res,200,{ok:true},{'Set-Cookie':cookie('',0)});}
+if(route==='/api/logout'&&method==='POST'){const p=member(req);if(p)rooms.releaseUser(p.id);const t=token(req);if(/^[0-9a-f]{64}$/.test(t))db.prepare('DELETE FROM sessions WHERE token_hash=?').run(hash(t));return reply(res,200,{ok:true},{'Set-Cookie':cookie('',0)});}
 if(route==='/api/me'&&method==='GET'){const p=member(req);return p?reply(res,200,{member:plain(p)}):error(res,401,'Sign in first');}
 if(route==='/api/cities'&&method==='GET')return reply(res,200,{cities:CITIES});
 if(route==='/api/saved-cities'&&['GET','POST','DELETE'].includes(method)){const p=member(req);if(!p)return error(res,401,'Sign in first');
