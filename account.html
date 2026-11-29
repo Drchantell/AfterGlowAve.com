@@ -42,6 +42,15 @@ byId('login').addEventListener('submit',async e=>{e.preventDefault();const f=new
 byId('logout').addEventListener('click',async()=>{try{await request('/api/logout','POST');message('Signed out.');await init();}catch(e){message(e.message);}});
 byId('save').addEventListener('submit',async e=>{e.preventDefault();const city=byId('city').value;try{await request('/api/saved-cities','POST',{city});await loadSaved();message(city+' saved.');}catch(err){message(err.message);}});
 byId('report').addEventListener('submit',async e=>{e.preventDefault();try{const result=await request('/api/report','POST',{category:byId('category').value,details:byId('details').value});e.target.reset();message(result.message);}catch(err){message(err.message);}});
+function focusAccountSection(){
+  const target=location.hash==='#login'?'login':location.hash==='#register'?'register':null;
+  if(!target)return;
+  const form=byId(target);
+  if(guest.classList.contains('hidden'))return;
+  form.scrollIntoView({block:'start',behavior:'auto'});
+  form.querySelector('input')?.focus({preventScroll:true});
+}
+window.addEventListener('hashchange',focusAccountSection);
 (async()=>{try{const j=await request('/api/cities');for(const city of j.cities){const o=document.createElement('option');o.textContent=city;o.value=city;byId('city').append(o);}}catch(e){message('Account API is unavailable. Use the Node server to enable accounts.');}await init();focusAccountSection();})();
 })();
 </script></body></html>
