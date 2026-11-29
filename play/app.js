@@ -43,6 +43,8 @@ let cameraRequest = 0;
 let callClock = null;
 const soundtrackAudio = new Audio();
 soundtrackAudio.loop = true;
+soundtrackAudio.volume = 0.85;
+soundtrackAudio.muted = false;
 soundtrackAudio.preload = "none";
 let soundtrackRequest = 0;
 let soundtrackCity = null;
@@ -209,7 +211,9 @@ function partyStage(cityId) {
     <div class="ave-console"><h2>Rooftop DJ · World Mix</h2>
     ${button("Play the Ave mashup", "soundtrack", "ghost", "music", 'data-track-city="ave-mix"')}
     ${button("Next sound", "mix-next", "soft", "arrow")}
-    <small role="status" data-mix-status></small>
+    ${button("Mute", "music-mute", "soft", "music")}
+    <label class="music-volume">Volume <input type="range" data-sound-volume min="0" max="100" value="${Math.round(soundtrackAudio.volume * 100)}" aria-label="Music volume"></label>
+    <small role="status" data-mix-status>Tap Play to start the sound. Browsers do not allow automatic music playback.</small>
     <div class="mix-notes"><p><strong>Reggae first</strong> → Biggie → 2Pac → Nas → Jadakiss → Papoose → K-pop.</p>
     <ol class="dj-lineup" aria-label="Mashup artist spotlight order">${aveMixOrder.map((part, index) => `<li data-mix-line="${index}"><a href="${musicSearch(part.search)}" target="_blank" rel="noopener noreferrer" aria-label="Find ${part.label} music on Spotify">${index + 1}. ${part.label}</a></li>`).join("")}</ol>
     <p>In-app segments use short demo beats. Artist links open licensed listening services; original commercial recordings are not included in the mix.</p></div>
@@ -228,7 +232,9 @@ function homeView() {
         <p class="eyebrow hero-kicker">${icon("sparkle")} THE VIDEO-FIRST DATING CLUB</p>
         <h1 id="home-heading" tabindex="-1">Meet me on <em>the Ave.</em></h1>
         <p>Pick a city. Meet face to face. Plan a rooftop night, trade icebreakers, and try the video lounge.</p>
-        <div class="actions">${link("Explore the cities", "#explore")}${link("Play together", "#club", "ghost", "game")}</div>
+        <div class="actions">${link("Explore the cities", "#explore")}${link("Play together", "#club", "ghost", "game")}
+          ${button("Turn on the DJ", "soundtrack", "primary", "music", 'data-track-city="ave-mix"')}
+          <a class="button button-soft" href="../account.html#register">Join Now</a></div>
 
       </div>
       <button class="motion-control" type="button" id="motion-control" data-action="toggle-motion">Pause motion</button>
@@ -277,7 +283,7 @@ function cityView() {
   <section class="shell sub-section" aria-labelledby="spots-title">
     <div class="section-head"><div><p class="eyebrow">FIND YOUR SPOT</p><h2 id="spots-title">Places to go</h2></div></div>
     <div class="step-grid">
-      <article><div class="step-icon turquoise">${icon("video")}</div><h3>${city.lounge}</h3><p>Start a practice video date with a demo guest.</p><a class="text-link" href="${route("video")}">Enter lounge ${icon("arrow")}</a></article>
+      <article><div class="step-icon turquoise">${icon("video")}</div><h3>${city.lounge}</h3><p>Start a demo icebreaker meetup with a guest.</p><a class="text-link" href="${route("video")}">Enter lounge ${icon("arrow")}</a></article>
       <article><div class="step-icon mint">${icon("game")}</div><h3>${city.arcade}</h3><p>Play a free icebreaker with date picks made for ${city.name}.</p><a class="text-link" href="${route("game")}">Play City Spark ${icon("arrow")}</a></article>
       <article><div class="step-icon violet">${icon("pin")}</div><h3>${city.hangout}</h3><p>${city.hangoutCopy}</p><a class="text-link" href="${route("communities")}">Find company ${icon("arrow")}</a></article>
     </div>
@@ -309,6 +315,8 @@ async function playMixSegment(index) {
   const segment = aveMixOrder[mixPosition];
   soundtrackCity = "ave-mix";
   soundtrackAudio.loop = false;
+  soundtrackAudio.muted = false;
+  if (soundtrackAudio.volume === 0) soundtrackAudio.volume = 0.85;
   soundtrackAudio.src = "assets/" + segment.file;
   soundtrackAudio.load();
   updateSoundtrackButtons();
@@ -344,6 +352,10 @@ function updateSoundtrackButtons() {
     const label = control.dataset.trackCity === "ave-mix" ? "the Ave mashup" : countryPreview ? city.name + " · " + city.soundtrack.genre : "soundtrack";
     control.innerHTML = `${playing ? "Pause" : "Play"} ${label}${icon(playing ? "pause" : "music")}`;
   });
+  app.querySelectorAll('[data-action="music-mute"]').forEach(control => {
+    control.innerHTML = `${soundtrackAudio.muted ? "Unmute" : "Mute"}${icon(soundtrackAudio.muted ? "music" : "pause")}`;
+  });
+  app.querySelectorAll("[data-sound-volume]").forEach(control => { control.value = String(Math.round(soundtrackAudio.volume * 100)); });
   app.querySelectorAll("[data-mix-line]").forEach(line => {
     const active = soundtrackCity === "ave-mix" && Number(line.dataset.mixLine) === mixPosition;
     line.classList.toggle("is-playing", active);
@@ -366,6 +378,8 @@ async function toggleSoundtrack(control) {
   }
   const request = ++soundtrackRequest;
   soundtrackAudio.loop = true;
+  soundtrackAudio.muted = false;
+  if (soundtrackAudio.volume === 0) soundtrackAudio.volume = 0.85;
   if (!soundtrackAudio.src.endsWith("/" + track.file)) soundtrackAudio.src = "assets/" + track.file;
   const status = app.querySelector(cityId === "ave-mix" ? "[data-mix-status]" : "[data-soundtrack-status]");
   status.textContent = "";
@@ -411,6 +425,7 @@ function communityView() {
        ${communities.map((tag) => `<button class="filter" type="button" aria-pressed="${tag.id === active.id}" data-action="filter" data-id="${tag.id}">${tag.name}</button>`).join("")}
     </div>
     <p class="result-note" role="status">${active.intro} <span>${lineup.length} demo ${lineup.length === 1 ? "guest" : "guests"}</span></p>
+    ${state.filter === "straight" ? `<article class="straight-intro"><h2>Straight Connections · Heterosexual Dating</h2><p>This is a self-selected space for people seeking heterosexual connections. Respectful conduct is required. Member identity and orientation are not verified by this demo.</p><div class="actions"><a class="button button-primary" href="../rooms.html?city=${encodeURIComponent(currentCity().name)}&community=straight">Join the Straight Connections room queue</a><a class="button button-soft" href="../account.html#register">Join Now</a></div></article>` : ""}
     <div class="profile-grid">${lineup.map(profileCard).join("")}</div>
   </section>`;
 }
@@ -637,7 +652,7 @@ function render(view) {
   updateSoundtrackButtons();
   const title = app.querySelector("h1").textContent;
   document.title = view === "home" ? "AfterGlowave.com — City Dates" : `${title} · AfterGlowave.com`;
-  const selected = ["home", "city"].includes(view) ? "explore" : view;
+  const selected = ["home", "city"].includes(view) ? "explore" : (view === "communities" && state.filter === "straight" ? "straight" : view);
   document.querySelectorAll("[data-nav]").forEach((item) => {
     if (item.dataset.nav === selected) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
@@ -649,7 +664,9 @@ function render(view) {
 function readRoute(initial = false) {
   const [section, city, guest] = location.hash.slice(1).split("/");
   const isExplore = section === "explore";
-  const view = ["city","communities","game","video","plus","night","club","cab"].includes(section) ? section : "home";
+  const view = section === "straight" ? "communities" : (["city","communities","game","video","plus","night","club","cab"].includes(section) ? section : "home");
+  if (section === "straight") state.filter = "straight";
+  else if (section === "communities") state.filter = "all";
   const nextCity = Object.hasOwn(cities, city) ? city : state.city;
   const validGuest = Object.hasOwn(people, guest) ? guest : null;
   const changingCity = nextCity !== state.city;
@@ -711,6 +728,11 @@ function updateDestinations() {
 
 app.addEventListener("input", (event) => {
   if (event.target.id === "destination-search") updateDestinations();
+  if (event.target.matches("[data-sound-volume]")) {
+    soundtrackAudio.volume = Number(event.target.value) / 100;
+    soundtrackAudio.muted = soundtrackAudio.volume === 0;
+    updateSoundtrackButtons();
+  }
 });
 
 app.addEventListener("click", async (event) => {
@@ -799,6 +821,10 @@ app.addEventListener("click", async (event) => {
       break;
     case "mix-next":
       advanceMix();
+      break;
+    case "music-mute":
+      soundtrackAudio.muted = !soundtrackAudio.muted;
+      updateSoundtrackButtons();
       break;
     case "filter":
       state.filter = control.dataset.id;
