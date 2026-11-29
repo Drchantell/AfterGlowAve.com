@@ -16,7 +16,7 @@ const checkedId=id=>typeof id==='string'&&/^[A-Za-z0-9-]{6,100}$/.test(id);
 const memberRef=id=>'aga-member-'+id;
 
 function createBilling({db,member,parse,reply,error}) {
-  db.exec('CREATE TABLE IF NOT EXISTS subscriptions(paypal_id TEXT PRIMARY KEY, member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, plan_key TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'sandbox', status TEXT NOT NULL, last_payment_time TEXT, last_checked INTEGER NOT NULL, created_at INTEGER NOT NULL)');
+  db.exec("CREATE TABLE IF NOT EXISTS subscriptions(paypal_id TEXT PRIMARY KEY, member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, plan_key TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'sandbox', status TEXT NOT NULL, last_payment_time TEXT, last_checked INTEGER NOT NULL, created_at INTEGER NOT NULL)");
   // Older preview installations may already have a subscription table without environment isolation.
   if(!db.prepare('PRAGMA table_info(subscriptions)').all().some(x=>x.name==='mode')){
     db.exec("ALTER TABLE subscriptions ADD COLUMN mode TEXT NOT NULL DEFAULT 'sandbox'");
