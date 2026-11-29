@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#180b27"><title>My AGA Account | AfterGlowAve</title>
-<style>:root{font-family:system-ui,sans-serif;color:#fff;background:#180b27;color-scheme:dark}*{box-sizing:border-box}body{margin:0}main,header,footer{max-width:850px;margin:auto;padding:1.25rem}a{color:#81f2e9}h1{font-size:clamp(2rem,5vw,3rem)}form,.panel{padding:1.3rem;margin:1rem 0;border:1px solid #774e91;border-radius:16px;background:#2b173b}form{display:grid;gap:.65rem}label{font-weight:700}input,select,textarea{font:inherit;padding:.7rem;min-height:44px;background:#160b23;color:white;border:1px solid #a078ad;border-radius:9px;width:100%}input[type=checkbox]{width:auto;min-height:auto}button{padding:.7rem 1rem;min-height:48px;border:0;border-radius:10px;background:#f53db3;color:#170924;font:inherit;font-weight:800;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #80f5e6;outline-offset:2px}.hidden{display:none}#status{min-height:1.5rem;color:#88f7e6}#saved-list{display:grid;gap:.7rem;padding-left:1.4rem}.entry{display:flex;gap:1rem;align-items:center;justify-content:space-between}footer{color:#cebfd5}
+<style>:root{font-family:system-ui,sans-serif;color:#fff;background:#180b27;color-scheme:dark}*{box-sizing:border-box}body{margin:0}main,header,footer{max-width:850px;margin:auto;padding:1.25rem}a{color:#81f2e9}h1{font-size:clamp(2rem,5vw,3rem)}form,.panel{padding:1.3rem;margin:1rem 0;border:1px solid #774e91;border-radius:16px;background:#2b173b}form{display:grid;gap:.65rem}label{font-weight:700}input,select,textarea{font:inherit;padding:.7rem;min-height:44px;background:#160b23;color:white;border:1px solid #a078ad;border-radius:9px;width:100%}input[type=checkbox]{width:auto;min-height:auto}button{padding:.7rem 1rem;min-height:48px;border:0;border-radius:10px;background:#f53db3;color:#170924;font:inherit;font-weight:800;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #80f5e6;outline-offset:2px}.hidden{display:none}.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.actions a{display:inline-flex;min-height:48px;align-items:center}.billing-note{font-size:.9rem;opacity:.85}#cancel-billing{background:#ffc0d5;color:#271021}#status{min-height:1.5rem;color:#88f7e6}#saved-list{display:grid;gap:.7rem;padding-left:1.4rem}.entry{display:flex;gap:1rem;align-items:center;justify-content:space-between}footer{color:#cebfd5}
 /* Cross-device sizing: mobile, tablet, desktop, and touchscreens */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{max-width:100%;min-width:0}
@@ -28,6 +28,12 @@ button{min-height:52px}
 <form id="login"><h2>Sign in</h2><label for="login-email">Email</label><input id="login-email" name="email" type="email" required autocomplete="email">
 <label for="login-password">Password</label><input id="login-password" name="password" type="password" required autocomplete="current-password"><button type="submit">Sign in</button></form></div>
 <div id="member" class="hidden"><section class="panel"><h2 id="welcome">Welcome</h2><button type="button" id="logout">Sign out</button></section>
+<section class="panel" id="membership"><h2>Membership &amp; billing</h2>
+<p id="billing-status" role="status" aria-live="polite">Checking your subscription status…</p>
+<div class="actions"><a href="play/index.html#plus">View membership plans</a>
+<button type="button" id="verify-billing">Verify PayPal status</button>
+<button type="button" id="cancel-billing" class="hidden">Cancel PayPal subscription</button></div>
+<p class="billing-note">Subscriptions can only be activated after PayPal confirms payment. Manage billing here or review your automatic payments in your PayPal account. Video calls and contact exchange are not yet available.</p></section>
 <section class="panel"><h2>Saved cities</h2><form id="save"><label for="city">Choose a city</label><select id="city" required></select><button type="submit">Save city</button></form><ul id="saved-list"></ul></section>
 <section class="panel"><h2>Report a concern</h2><p>Reports are stored for platform administrator review. This does not contact emergency services.</p><form id="report"><label for="category">Category</label><select id="category"><option value="harassment">Harassment</option><option value="spam">Spam</option><option value="safety">Safety</option><option value="other">Other</option></select><label for="details">Details</label><textarea id="details" maxlength="1000" required rows="4"></textarea><button type="submit">Submit report</button></form></section></div>
 </main><footer>© AfterGlowAve</footer>
@@ -36,7 +42,25 @@ button{min-height:52px}
 function message(s){status.textContent=s;}
 async function request(url,method='GET',data){const r=await fetch(url,{method,credentials:'same-origin',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j;}
 async function loadSaved(){const r=await request('/api/saved-cities'),list=byId('saved-list');list.replaceChildren();for(const city of r.cities){const li=document.createElement('li'),row=document.createElement('div'),name=document.createElement('span'),button=document.createElement('button');row.className='entry';name.textContent=city;button.type='button';button.textContent='Remove';button.setAttribute('aria-label','Remove '+city);button.addEventListener('click',async()=>{try{await request('/api/saved-cities','DELETE',{city});await loadSaved();message(city+' removed.');}catch(e){message(e.message);}});row.append(name,button);li.append(row);list.append(li);}if(!r.cities.length){const li=document.createElement('li');li.textContent='No saved cities yet.';list.append(li);}}
-async function init(){try{const r=await request('/api/me');guest.classList.add('hidden');member.classList.remove('hidden');byId('welcome').textContent='Welcome, '+r.member.displayName;await loadSaved();}catch{guest.classList.remove('hidden');member.classList.add('hidden');}}
+async function init(){try{const r=await request('/api/me');guest.classList.add('hidden');member.classList.remove('hidden');byId('welcome').textContent='Welcome, '+r.member.displayName;await loadSaved();await billingStatus();}catch{guest.classList.remove('hidden');member.classList.add('hidden');}}
+async function billingStatus(verify=false){
+ const status=byId('billing-status'),cancel=byId('cancel-billing');
+ try{
+   if(verify){await request('/api/billing/confirm','POST',{});}
+   const data=await request('/api/billing/me');
+   const labels={free:'Free',plus:'Plus',vip:'AGA VIP'};
+   status.textContent='Verified tier: '+(labels[data.tier]||'Free')+' · PayPal status: '+data.status+'. '+
+     (data.paymentMode==='sandbox'?'Sandbox/test environment. ':'')+
+     (data.checkoutEnabled?'PayPal checkout configured.':'Real checkout is not yet configured.');
+   cancel.classList.toggle('hidden',!['ACTIVE_PAID','ACTIVE','APPROVAL_PENDING','APPROVED','SUSPENDED'].includes(data.status));
+ }catch(e){status.textContent='Membership verification unavailable: '+e.message;cancel.classList.add('hidden');}
+}
+byId('verify-billing').addEventListener('click',()=>billingStatus(true));
+byId('cancel-billing').addEventListener('click',async()=>{
+ if(!confirm('Cancel your PayPal subscription? This will remove paid access and stop future renewals.'))return;
+ try{await request('/api/billing/cancel','POST',{});message('PayPal subscription cancelled.');await billingStatus();}
+ catch(e){message('Could not cancel subscription: '+e.message+' Contact PayPal Business support if needed.');}
+});
 byId('register').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await request('/api/register','POST',{displayName:f.get('name'),email:f.get('email'),password:f.get('password'),adultConfirmed:f.get('adult')==='on'});e.target.reset();message('Account created.');await init();}catch(err){message(err.message);}});
 byId('login').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await request('/api/login','POST',{email:f.get('email'),password:f.get('password')});e.target.reset();message('Signed in.');await init();}catch(err){message(err.message);}});
 byId('logout').addEventListener('click',async()=>{try{await request('/api/logout','POST');message('Signed out.');await init();}catch(e){message(e.message);}});
@@ -51,6 +75,13 @@ function focusAccountSection(){
   form.querySelector('input')?.focus({preventScroll:true});
 }
 window.addEventListener('hashchange',focusAccountSection);
-(async()=>{try{const j=await request('/api/cities');for(const city of j.cities){const o=document.createElement('option');o.textContent=city;o.value=city;byId('city').append(o);}}catch(e){message('Account API is unavailable. Use the Node server to enable accounts.');}await init();focusAccountSection();})();
+(async()=>{try{const j=await request('/api/cities');for(const city of j.cities){const o=document.createElement('option');o.textContent=city;o.value=city;byId('city').append(o);}}catch(e){message('Account API is unavailable. Use the Node server to enable accounts.');}await init();
+  if(new URLSearchParams(location.search).get('billing')==='return'){
+    message('Returned from PayPal. Checking the actual payment status before enabling paid benefits.');
+    await billingStatus(true);
+  }else if(new URLSearchParams(location.search).get('billing')==='cancel'){
+    message('Checkout was closed. No new payment has been verified.');
+  }
+  focusAccountSection();})();
 })();
 </script></body></html>
