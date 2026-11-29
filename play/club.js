@@ -147,7 +147,7 @@ export function membershipPanel() {
     const buttonContent=key==="free"?'<a class="button button-primary" href="../account.html#register">Join Free</a>':
       !memberLoggedIn?'<a class="button button-primary" href="../account.html#login">Log in to subscribe</a>':
       tier!=="free"?'<a class="button button-soft" href="../account.html">Manage Membership</a>':
-      `<button class="button button-primary" type="button" data-action="club-checkout" data-value="${planKey}" ${billingReady?"":'disabled aria-disabled="true"'}>${billingReady?"Subscribe with PayPal":"Payment connection pending"}</button>`;
+      `<button class="button button-primary" type="button" data-action="club-checkout" data-value="${planKey}" ${billingReady?"":'disabled aria-disabled="true"'}>${billingReady?(billingMode==="sandbox"?"Test PayPal checkout — no charge":"Subscribe with PayPal"):"Payment connection pending"}</button>`;
     return `<article class="membership-card"><h2>${p.name}</h2>
       <strong>$${price.toFixed(2)} / ${unit}</strong>
       ${yearly?'<p>Save $11.89 versus monthly Plus.</p>':""}
@@ -159,6 +159,7 @@ export function membershipPanel() {
   return `<div class="membership"><p class="eyebrow">AFTERGLOWAVE MEMBERSHIPS · USD</p>
     <p role="status" class="membership-status">${membershipMessage||(
       !billingReady?"PayPal setup is pending. Payments are unavailable; no charge will be made.":
+      billingMode==="sandbox"?"PayPal sandbox connected: testing only, no real charges.":
       memberLoggedIn?"Current verified membership: "+tier.toUpperCase()+" · "+billingStatus:
       "Log in or create an account to subscribe.")}</p>
     <div class="actions">${["monthly","yearly"].map(c=>selectButton(c==="monthly"?"Monthly":"Yearly","cycle",c,cycle===c)).join("")}</div>
