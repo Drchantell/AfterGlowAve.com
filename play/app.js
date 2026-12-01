@@ -201,7 +201,7 @@ function steps() {
     <div class="step-grid">
       <article><div class="step-icon mint">${icon("users")}</div><h3>Find your community</h3><p>Browse guests by community and meet people across genders.</p><a class="text-link" href="#communities">Browse communities ${icon("arrow")}</a></article>
       <article><div class="step-icon turquoise">${icon("game")}</div><h3>Break the ice</h3><p>Play three quick rounds of City Spark and see which plans you both pick.</p><a class="text-link" href="#game">Play for free ${icon("arrow")}</a></article>
-      <article><div class="step-icon violet">${icon("video")}</div><h3>Meet face to face</h3><p>Try a practice video date and take turns with conversation prompts.</p><a class="text-link" href="#video">Try the Video Lounge ${icon("arrow")}</a></article>
+      <article><div class="step-icon violet">${icon("video")}</div><h3>Meet face to face</h3><p>Try a practice video date and take turns with conversation prompts.</p><a class="text-link" href="../video.html">Start Live Video Date ${icon("arrow")}</a></article>
     </div>
   </section>`;
 }
@@ -602,7 +602,8 @@ function videoStage() {
 function videoView() {
   return `<section class="shell page">
     ${cityBack()}
-    ${pageIntro("VIDEO LOUNGE / " + currentCity().name.toUpperCase(), currentCity().lounge, "Try a video-first date at your own pace. Your guest and conversation prompts are simulated.")}
+    ${pageIntro("VIDEO DATES / " + currentCity().name.toUpperCase(), "Meet a real member face to face", "Live private video dates are available for verified members on compatible HTTPS devices. Both participants must choose each other and agree before cameras connect.")}
+    <article class="panel live-date-entry"><h2>Start a real two-person video date</h2><p>Share a private invite, approve your guest, and then turn on camera and microphone when both are comfortable. Members can end, block or report a call at any time.</p><div class="actions"><a class="button button-primary" href="../video.html">Open Live Video Date</a><a class="button button-soft" href="../account.html#login">Log in or Join</a></div><p class="panel-note">A verified Plus/VIP membership and a configured secure video relay are required on the public site. Use the simulated guest below only for practice.</p></article>
     ${planNote()}
     <div class="side-layout">
       ${videoStage()}
@@ -610,7 +611,7 @@ function videoView() {
         <p class="eyebrow">MEET THE DEMO GUEST</p><img class="guest-avatar" src="assets/${state.guest}.webp" alt="">
         <h2>${currentGuest().name}</h2><p>${currentGuest().bio}</p>
         ${guestSelect("video")}
-        <p class="panel-note">Start when you’re ready, skip prompts, or end the practice date anytime.</p>
+        <p class="panel-note">This portrait is a demo guest, not a live member. For a two-person connection, use the Open Live Video Date button above.</p>
       </aside>
     </div>
   </section>`;
