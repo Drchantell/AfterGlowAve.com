@@ -1,23 +1,62 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Arcade · AfterGlowAve.com</title><link rel="icon" href="assets/aga-icon.png"><link rel="stylesheet" href="styles.css"><style>
-.arc{max-width:800px;margin:auto;padding:24px 4vw}.arc nav,.choices{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}.arc button{background:#231e33;color:white;border:1px solid #827a91;border-radius:8px;padding:9px;cursor:pointer}.arc button:focus-visible{outline:3px solid #00e5da}.arc button:disabled{opacity:.5}.arc button.sel{outline:3px solid #00e5da}.board{display:grid;grid-template-columns:repeat(8,1fr);width:min(96%,480px)}.board button{padding:0;border-radius:0;aspect-ratio:1;font-size:clamp(21px,6vw,40px);color:#111}.board button:nth-child(n){background:#c3a3de}.board button.light{background:#f7eedc}.maze{font:clamp(12px,4.1vw,24px)/1.03 monospace;letter-spacing:.12em;color:#51f9dd;background:#141020;padding:12px;width:max-content}.arc h1{font-size:clamp(34px,8vw,68px)}.arc p{margin:12px 0}.arc a{color:inherit}
-.word-grid,.mini-grid,.golf-columns{display:grid;gap:3px;margin:1rem 0;width:min(100%,26rem);grid-template-columns:repeat(7,minmax(0,1fr))}.mini-grid{grid-template-columns:repeat(4,1fr);max-width:18rem;gap:0}.mini-grid button,.word-grid button{aspect-ratio:1;font-size:1.2rem;padding:0}.mini-grid button{border-radius:0}.mini-grid button:nth-child(4n+2){border-right:3px solid #50dcca}.mini-grid button:nth-child(n+5):nth-child(-n+8){border-bottom:3px solid #50dcca}.word-grid .found{background:#126457}.golf-columns>div{text-align:center;background:#32293b;color:white;border-radius:7px;padding:5px 0}.golf-columns span{display:block}.golf-columns button{width:100%;padding:6px 0}.arc nav button{min-height:44px}.arcade-brand{max-width:800px;margin:0 auto;padding:18px 4vw 0}.arcade-brand img{display:block;width:clamp(180px,38vw,300px);height:auto;filter:drop-shadow(0 0 14px #e244b94b)}
-/* Cross-device sizing: mobile, tablet, desktop, and touchscreens */
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{max-width:100%;min-width:0}
-img,svg,video{max-width:100%}
-a,button,input,select,textarea{touch-action:manipulation}
-input,select,textarea{font-size:16px}
-@supports(padding:max(0px)){body{padding-bottom:env(safe-area-inset-bottom,0px)}}
-
-.arc{max-width:1050px;padding:clamp(18px,3vw,42px) clamp(14px,4vw,48px)}
-.arcade-brand{max-width:1050px}
-.arcade-brand img{width:clamp(210px,33vw,360px)!important}
-.arc nav{gap:10px}
-.arc nav button{min-width:48px;min-height:52px;padding:10px 16px}
-.arc button{min-height:48px}
-.board{width:min(100%,540px)}
-.maze{max-width:100%;overflow-x:auto;font-size:clamp(10px,3vw,22px)}
-@media(max-width:600px){.arcade-brand{text-align:center}.arcade-brand img{margin:auto;width:clamp(185px,65vw,280px)!important}.arc nav button{flex:1 1 130px}.board{width:100%}.arc{overflow-wrap:anywhere}}
-
- .arcade-account-nav{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;padding:10px 16px}.arcade-account-nav a{min-height:48px;display:inline-flex;align-items:center;padding:10px 15px;border:1px solid #9874bd;border-radius:11px;text-decoration:none;color:#a5fff5}
-</style><header class="arcade-brand"><a href="index.html#home" aria-label="AfterGlowAve home"><img src="assets/aga-neon.webp" width="680" height="375" alt="AGA neon logo"></a></header><nav class="arcade-account-nav" aria-label="Account navigation"><a href="../rooms.html">Rooms &amp; Queue</a><a href="../account.html#login">Log In</a><a href="../account.html#register">Join Now</a></nav><main class="arc"><a href="index.html#club">← Couples’ games</a><h1>AfterGlow Arcade</h1><nav aria-label="Arcade games" id="menu"></nav><section id="table" aria-live="polite"></section></main><footer class="site-footer"><small class="creator-credit">© 2026 AfterGlowAve.com</small></footer><script src="lounge-puzzles.js"></script><script src="arcade.js"></script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10091e">
+<meta name="description" content="Step into AfterGlowAve's neon arcade. Play Spades, Tunk, Backgammon, Chess, Neon Maze, Golf Solitaire, Mini Sudoku and City Word Search.">
+<title>AfterGlow Arcade · AfterGlowAve.com</title>
+<link rel="icon" href="assets/aga-icon.png">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="arcade-skins.css">
+</head>
+<body class="arcade-body">
+<a class="skip-link" href="#table">Skip to current game</a>
+<header class="arcade-header">
+  <a href="index.html#home" class="arcade-logo" aria-label="AfterGlowAve home">
+    <img src="assets/aga-neon.webp" alt="AGA neon logo" width="680" height="375">
+    <span>THE AFTERGLOW <b>ARCADE</b></span>
+  </a>
+  <nav class="arcade-account-nav" aria-label="Site navigation">
+    <a href="index.html#club">The Club</a>
+    <a href="../arcade.html">Quick Games</a>
+    <a href="../rooms.html">Rooms &amp; Queue</a>
+    <a href="../account.html#login">Log In</a>
+    <a href="../account.html#register" class="join-arcade">Join Now</a>
+  </nav>
+</header>
+<main class="arc">
+  <section class="arcade-hero" aria-labelledby="arcade-title">
+    <div class="arcade-hero-copy">
+      <p class="arcade-eyebrow"><span class="online-dot" aria-hidden="true"></span> THE AVE IS OPEN · 8 PLAYABLE GAMES</p>
+      <h1 id="arcade-title">GAME <em>NIGHT.</em><span>ALL NIGHT.</span></h1>
+      <p>Pull up a chair, choose your cabinet, and play. Cards hit the table. Chess pieces move. Dice roll. The maze is waiting.</p>
+      <p class="arcade-disclaimer">Local interactive games on this device · Live online multiplayer is not active yet.</p>
+    </div>
+    <div class="arcade-neon-sign" aria-hidden="true">
+      <span class="arcade-tube">AGA</span><span class="arcade-circle"></span><span class="arcade-sign-caption">PRESS PLAY</span>
+    </div>
+  </section>
+  <section class="arcade-floor" aria-labelledby="game-select-title">
+    <div class="arcade-section-heading">
+      <div><p class="arcade-eyebrow">CHOOSE YOUR GAME</p><h2 id="game-select-title">The game floor</h2></div>
+      <button id="arcade-sound" type="button" aria-pressed="false" title="Turn game feedback sounds on or off">Sound: Off <span aria-hidden="true">♫</span></button>
+    </div>
+    <nav aria-label="Arcade games" id="menu" class="cabinet-grid"></nav>
+  </section>
+  <section class="arcade-machine" aria-label="Active arcade game">
+    <div class="machine-top"><span class="machine-bulb" aria-hidden="true"></span><span id="machine-title">AFTERGLOW ARCADE</span><span class="machine-bulb" aria-hidden="true"></span></div>
+    <div class="machine-screen">
+      <div class="machine-screen-top"><span><i class="live-light" aria-hidden="true"></i> PLAYER ONE</span><span class="machine-signal">LOCAL PLAY · FREE</span></div>
+      <div id="table" tabindex="-1" class="game-table" aria-live="off"></div>
+      <p id="arcade-announcer" class="sr-only" role="status" aria-live="polite"></p>
+    </div>
+    <div class="machine-controls"><span aria-hidden="true" class="joystick-icon">✣</span><span>TOUCH · CLICK · USE KEYBOARD WHERE AVAILABLE</span><span aria-hidden="true" class="cabinet-light">● ● ●</span></div>
+  </section>
+  <p class="arcade-footer-note">Play for fun. No purchases, wagers, or cash prizes. For real member-to-member matches, new safety and multiplayer services are still being built.</p>
+</main>
+<footer class="arcade-footer"><small>© 2026 AfterGlowAve.com · All rights reserved</small><a href="../account.html#register">Create your AGA account</a></footer>
+<script src="lounge-puzzles.js"></script>
+<script src="arcade.js"></script>
+</body>
+</html>
