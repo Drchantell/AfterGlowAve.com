@@ -92,3 +92,20 @@ The existing GoDaddy app was previously visible as **Apps → AfterglowAve → S
 - After publish, confirm SSL/HTTPS and both apex/`www` domain URLs, then manually retest on iPhone Safari and Android Chrome. Record screenshots and health check results in the launch issue.
 
 **Status:** Instructions only. No GoDaddy deployment has been triggered or verified by this document.
+
+## Private live video deployment gate
+
+AfterGlowAve now contains source code for two real consent-based WebRTC participants (`video.html`, `video.cjs`, `play/video-date.js`). It is **not evidence that real video is working on the public domain**.
+
+- Preserve the existing GoDaddy Node.js app and deploy only a green GitHub `main` commit.
+- HTTPS and production `PUBLIC_ORIGIN=https://afterglowave.com` are required for browser camera/microphone permission.
+- For privacy and network reliability, configure a compatible TURN relay in the GoDaddy private environment (`VIDEO_TURN_URLS`, `VIDEO_TURN_SHARED_SECRET`). See [VIDEO_DATE_SETUP.md](VIDEO_DATE_SETUP.md). Production call setup is disabled without TURN.
+- Real participant access requires freshly verified Plus or VIP PayPal status. Do not activate live charges until the merchant and safety requirements are satisfied.
+- No public pilot bypass: `AGA_VIDEO_PILOT=true` only works when `NODE_ENV` is *not* production, for synthetic test accounts on a protected local/staging site.
+- Ensure the single Node.js server process can retain ephemeral signaling messages during a call. Multi-instance serving requires a shared signaling store.
+- Confirm `GET /api/health` responds and `GET /video.html` and `GET /play/video-date.js` return valid content. Confirm browser response `Permissions-Policy` allows camera and microphone on `/video.html`.
+- Execute a real two-device, cross-network, live camera + audio call, including invite, host approval, mute, camera off, end call, block/report, and mobile Safari/Android Chrome.
+- The paired game display is a local arcade iframe, **not yet synchronized multiplayer**.
+- User age verification, moderation operations, legal/privacy rules, reporting review, security and database durability are still public-launch blockers.
+
+**No GoDaddy publish or live domain verification was performed by committing this file.**
