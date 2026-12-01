@@ -164,7 +164,7 @@ export function membershipPanel() {
       "Log in or create an account to subscribe.")}</p>
     <div class="actions">${["monthly","yearly"].map(c=>selectButton(c==="monthly"?"Monthly":"Yearly","cycle",c,cycle===c)).join("")}</div>
     <div class="duo-grid membership-grid">${plans}</div>
-    <p>Subscriptions unlock the saved-outfit allowance shown above. Real two-way video and contact exchange are not yet available and are not included as active benefits. Payments are processed by PayPal when checkout is enabled.</p>
+    <p>Subscriptions unlock the saved-outfit allowance shown above. Real two-way private video-date code is implemented, but it only unlocks after verified membership and secure relay configuration. Contact exchange and public paid video access still need activation and testing. Payments are processed by PayPal when checkout is enabled.</p>
     <p><a href="../account.html">Manage membership and cancellation</a></p></div>`;
 }
 
@@ -235,7 +235,7 @@ export function clubRoom(cityId,city,floor) {
   const rooms = [
     () => `<article class="play-stage"><h2>${city.hangout}</h2><p>${city.hangoutCopy}</p><div class="actions">${door("Catch a city cab","#cab/"+cityId)}<a class="button button-soft" href="../rooms.html?city=${encodeURIComponent(city.name)}">Find a room or join the queue</a><a class="button button-soft" href="../rooms.html?city=${encodeURIComponent(city.name)}&community=straight">Straight connections room</a></div></article>`,
     () => games(cityId),
-    () => `<article class="play-stage"><h2>${city.lounge}</h2><p>Take a seat upstairs for a first icebreaker meetup or make a date card together.</p><div class="actions">${door("Enter video lounge","#video/"+cityId)}${door("Build a date card","#night/"+cityId+"/0")}<a class="button button-soft" href="../rooms.html?city=${encodeURIComponent(city.name)}">Join room queue</a></div></article>`
+    () => `<article class="play-stage"><h2>${city.lounge}</h2><p>Take a seat upstairs for a first icebreaker meetup or make a date card together.</p><div class="actions">${door("Start a real video date","../video.html")}${door("Practice with demo guest","#video/"+cityId)}${door("Build a date card","#night/"+cityId+"/0")}<a class="button button-soft" href="../rooms.html?city=${encodeURIComponent(city.name)}">Join room queue</a></div></article>`
   ];
   rooms.push(closet,()=>bar(cityId,city),mic,smokeShop);
   return `<section class="shell page"><a class="back" href="#city/${cityId}">← ${city.name}</a><p class="eyebrow">THE CLUB · ${city.name}</p><h1 tabindex="-1" id="club-focus">${floors[floor]}</h1>
