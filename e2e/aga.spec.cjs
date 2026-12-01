@@ -194,3 +194,25 @@ test('signed-in city favorites persist into the account dashboard', async ({page
   await page.getByRole('button',{name:'Verify PayPal status'}).click();
   await expect(page.locator('#billing-status')).toContainText('Verified tier: Free');
 });
+
+test('all eight standalone arcade game selector buttons open a playable board without script errors',async({page})=>{
+ const errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ await page.goto('/play/arcade.html');
+ const names=['Spades','Tunk','Backgammon','Chess','Neon Maze','Golf Solitaire','Mini Sudoku','City Word Search'];
+ for(let i=0;i<names.length;i++){
+   const button=page.locator('#menu [data-act="open-'+i+'"]');
+   await expect(button).toBeVisible();
+   await button.click();
+   await expect(page.locator('#table h2')).toHaveText(names[i]);
+   await expect(page.locator('#table [data-act="reset"]')).toBeEnabled();
+   if(i===0)await page.locator('#table [data-act^="bid-"]').first().click();
+   if(i===1)await page.locator('#table [data-act="stock"]').click();
+   if(i===2)await page.locator('#table [data-act="roll"]').click();
+   if(i===3)await page.locator('#table [data-act^="cell-"]').first().click();
+   if(i===4)await page.locator('#table [data-act="walk-right"]').click();
+   await page.locator('#table [data-act="reset"]').click();
+   await expect(page.locator('#table h2')).toHaveText(names[i]);
+ }
+ expect(errors).toEqual([]);
+});
