@@ -8,7 +8,7 @@ This is the **Node.js application**, not a WordPress theme. Do not upload `serve
 
 1. Sign in to [GoDaddy Node.js Hosting](https://www.godaddy.com/hosting/nodejs) with the account that owns **afterglowave.com**.
 2. Select **Connect GitHub**. Authorize the GitHub connection if asked.
-3. Choose repository **Drchantell/AfterGoloAve** (the original repository has not yet been renamed), branch **main**, and name the application **AfterGlowAve**.
+3. Choose repository **Drchantell/AfterGlowAve.com** (the original repository has not yet been renamed), branch **main**, and name the application **AfterGlowAve**.
 4. Select **Import & Deploy** to create the GoDaddy-hosted private preview.
 5. Check the preview URL before publishing. At a minimum test the homepage, **Explore Cities**, **Arcade**, **My Account**, and `/api/health`. The health endpoint should respond with `{"ok":true,"service":"AGA"}`.
 6. Read the **Runtime Logs** for startup failures. This code requires **Node.js 22.13 or newer** because it uses Node's built-in SQLite module; the GoDaddy Node.js 22 runtime is suitable if its minor version meets that minimum.
@@ -49,7 +49,7 @@ This project currently uses **local SQLite** at `data/afterglow.sqlite`, or at `
 
 ## If you prefer ZIP upload
 
-Use GitHub **Code → Download ZIP** from `Drchantell/AfterGoloAve`, then unzip it. Create a new ZIP containing the **files at the root** (starting with `package.json`, `server.cjs`, `index.html`, `assets/`, `play/`), not the outer `AfterGoloAve-main/` folder. Exclude `.git`, `node_modules`, `.env`, logs, and database files. Upload using GoDaddy Node.js Hosting's **Upload ZIP** option.
+Use GitHub **Code → Download ZIP** from `Drchantell/AfterGlowAve.com`, then unzip it. Create a new ZIP containing the **files at the root** (starting with `package.json`, `server.cjs`, `index.html`, `assets/`, `play/`), not the outer `AfterGoloAve-main/` folder. Exclude `.git`, `node_modules`, `.env`, logs, and database files. Upload using GoDaddy Node.js Hosting's **Upload ZIP** option.
 
 ## Common troubleshooting
 
@@ -62,7 +62,7 @@ Use GitHub **Code → Download ZIP** from `Drchantell/AfterGoloAve`, then unzip 
 
 ## Validation
 
-In a supported Node.js environment run `npm run build` and `npm test`. GitHub Actions also runs browser tests. Check [AGA checks](https://github.com/Drchantell/AfterGoloAve/actions) for the latest results before publishing.
+In a supported Node.js environment run `npm run build` and `npm test`. GitHub Actions also runs browser tests. Check [AGA checks](https://github.com/Drchantell/AfterGlowAve.com/actions) for the latest results before publishing.
 
 ## Deployment handoff — December 1, 2026
 
@@ -70,8 +70,8 @@ In a supported Node.js environment run `npm run build` and `npm test`. GitHub Ac
 
 The existing GoDaddy app was previously visible as **Apps → AfterglowAve → Settings → General** with a **Hosting plan → Attach to a plan** control and an eligible Node.js Web Hosting plan (10 Node.js app slots were shown available). **Use the existing app**; do not create a duplicate or buy hosting without explicit approval.
 
-1. Confirm GitHub repository `Drchantell/AfterGoloAve`, branch `main`, is connected. The repo has **not yet been renamed** to `AfterGlowAve`.
-2. Check the latest GitHub Actions result: [AGA checks](https://github.com/Drchantell/AfterGoloAve/actions). Only deploy a **green** commit, not one with pending or failed tests.
+1. Confirm GitHub repository `Drchantell/AfterGlowAve.com`, branch `main`, is connected. The GitHub repo is now named `AfterGlowAve.com`; select `Drchantell/AfterGlowAve.com` in GoDaddy.
+2. Check the latest GitHub Actions result: [AGA checks](https://github.com/Drchantell/AfterGlowAve.com/actions). Only deploy a **green** commit, not one with pending or failed tests.
 3. Attach the existing GoDaddy app to the already-owned eligible hosting plan. Check the runtime uses Node.js 22.13+ and starts with `npm start` / `server.cjs`.
 4. Keep `ENABLE_PAYPAL_SUBSCRIPTIONS=false` until the PayPal Business merchant connection and safety readiness are separately verified. **Never set `APPROVE_LIVE_BILLING=true` during a site-preview launch.** Do not put business secrets in GitHub.
 5. Deploy GitHub `main` to the existing **preview**, verify `/api/health` responds, then test the regular homepage `/`, interactive DJ homepage `/play/`, city savings and account login, all eight arcade games, rooms queue, music Play/Mute/Volume and membership status.
@@ -80,3 +80,15 @@ The existing GoDaddy app was previously visible as **Apps → AfterglowAve → S
 8. Do **not** delete the WordPress starter site until the domain is confirmed to serve AfterGlowAve correctly and you have approval.
 
 **This checklist is a handoff—not a claim that GoDaddy has been published.** The domain was not independently verifiable from the GitHub code environment. The first step requiring GoDaddy login must be completed in GoDaddy or a browser-capable Work session.
+
+## GoDaddy release verification block
+
+- GitHub source: **Drchantell/AfterGlowAve.com** · branch **main**. Do not use the outdated `AfterGoloAve` repository label.
+- Do not promote a commit with failing or unfinished browser tests. Check GitHub Actions on the exact SHA intended for release.
+- Deploy to the existing GoDaddy **preview first**, then visit `/api/health`, `/play/`, `/play/arcade.html`, `/account.html` and `/rooms.html`; check browser console and runtime logs.
+- GoDaddy's publishing workflow may require selecting **Pull from GitHub**, checking the preview and then **Publish Now**. Do not delete the existing WordPress installation until routing is checked and authorized.
+- Protect member data: configure `DATABASE_PATH` on a verified private persistent volume; **do not place private member databases under any publicly served assets folder**, even if generic GoDaddy help suggests public assets for ordinary persistent files.
+- To publish a safe UI/demo only, do not open real member registration to the public until safety, account lifecycle, backups, and moderation are verified. Set `ENABLE_PAYPAL_SUBSCRIPTIONS=false`; live payments are not authorized for this push.
+- After publish, confirm SSL/HTTPS and both apex/`www` domain URLs, then manually retest on iPhone Safari and Android Chrome. Record screenshots and health check results in the launch issue.
+
+**Status:** Instructions only. No GoDaddy deployment has been triggered or verified by this document.
