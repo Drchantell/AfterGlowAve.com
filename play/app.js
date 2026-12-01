@@ -122,6 +122,7 @@ const options = names => names.map(name => `<option>${name}</option>`).join("");
 let savedOnly = false;
 let serverFavorites = false;
 let favoriteRequestPending = false;
+let favoritesLoaded = false;
 
 async function refreshSavedCities() {
   try {
@@ -135,6 +136,7 @@ async function refreshSavedCities() {
     serverFavorites=true;
     setPreference("saved-cities",JSON.stringify(savedCities));
   }catch(err){serverFavorites=false;console.warn("Could not sync account favorites",err);}
+  finally{favoritesLoaded=true;}
 }
 async function changeSavedCity(control) {
   if(favoriteRequestPending)return;
@@ -308,7 +310,7 @@ function cityView() {
     <p class="eyebrow">${city.region} / ${city.zone}</p><h1 tabindex="-1">${city.name}</h1><p class="lead">${city.story}</p>
     <div class="actions">${link("Ride the elevator", route("club",state.city,"0"), "primary", "arrow")}${link("Take a city cab", route("cab"), "ghost", "pin")}
       ${link("Make a date card", nightRoute(state.city, datePlans[state.city] || 0), "soft", "heart")}
-      ${button(savedCities.includes(state.city) ? "Saved city" : "Save city", "save-city", "ghost", "bookmark", `aria-pressed="${savedCities.includes(state.city)}"`)}</div>
+      ${button(savedCities.includes(state.city) ? "Saved city" : "Save city", "save-city", "ghost", "bookmark", `aria-pressed="${savedCities.includes(state.city)}" ${favoritesLoaded?"":'disabled aria-label="Loading saved cities"'}`)}</div>
     <p id="city-save-status" role="status" aria-live="polite"></p>
     ${city.soundtrack ? `<div class="city-sound">
       ${button("Play soundtrack", "soundtrack", "ghost", "music", `data-track-city="${state.city}"`)}
