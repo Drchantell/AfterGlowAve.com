@@ -132,3 +132,65 @@ test('homepage offers usable opt-in music instead of browser-blocked autoplay',a
   await expect(page.getByRole('button',{name:/Mute/i})).toBeVisible();
   await expect(page.locator('[data-sound-volume]')).toHaveCount(1);
 });
+
+test('interactive club buttons change their intended page state', async ({page}) => {
+  await page.goto('/play/index.html#home');
+  await expect(page.locator('#theme-switch')).toBeVisible();
+  const beforeTheme=await page.locator('html').getAttribute('data-theme');
+  await page.locator('#theme-switch').click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme',beforeTheme);
+  const beforeMotion=await page.locator('html').getAttribute('data-motion');
+  await page.locator('[data-action="toggle-motion"]').click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-motion',beforeMotion);
+
+  await page.goto('/play/index.html#city/charlotte');
+  const choice=page.locator('[data-action="plan"]').first();
+  await choice.click();
+  await expect(page.locator('#plan-status')).toContainText('Saved for your date:');
+  await choice.click();
+  await expect(page.locator('#plan-status')).toHaveText('Date plan cleared.');
+  await page.locator('[data-action="save-city"]').click();
+  await expect(page.locator('#city-save-status')).toContainText(/City saved/);
+
+  await page.goto('/play/index.html#club/charlotte/4');
+  await page.locator('[data-action="club-pour"]').first().click();
+  await expect(page.getByText('On your table:',{exact:false})).toBeVisible();
+  await page.goto('/play/index.html#club/charlotte/5');
+  await page.locator('[data-action="club-perform"]').click();
+  await expect(page.locator('[data-action="club-clap"]')).toBeVisible();
+  await page.locator('[data-action="club-clap"]').click();
+  await expect(page.locator('[data-action="club-clap"]')).toContainText('1');
+  await page.locator('[data-action="club-finish"]').click();
+  await expect(page.locator('[data-action="club-perform"]')).toBeVisible();
+
+  await page.goto('/play/index.html#video/charlotte');
+  await page.locator('[data-action="start-call"]').click();
+  await expect(page.locator('[data-action="next-prompt"]')).toBeVisible();
+  await page.locator('[data-action="next-prompt"]').click();
+  await page.locator('[data-action="end-call"]').click();
+  await expect(page.locator('[data-action="back-lobby"]')).toBeVisible();
+});
+
+test('signed-in city favorites persist into the account dashboard', async ({page}) => {
+  await page.goto('/account.html#register');
+  const email='favorite-'+Date.now()+'-'+Math.random().toString(36).slice(2)+'@example.test';
+  await page.locator('#reg-name').fill('Saved City QA');
+  await page.locator('#reg-email').fill(email);
+  await page.locator('#reg-password').fill('SecureSavedCityPassword123!');
+  await page.getByLabel(/I confirm I am 18/).check();
+  await page.getByRole('button',{name:'Create account'}).click();
+  await expect(page.locator('#welcome')).toContainText('Saved City QA');
+  await page.goto('/play/index.html#city/charlotte');
+  await expect(page.locator('[data-action="save-city"]')).toBeVisible();
+  await page.locator('[data-action="save-city"]').click();
+  await expect(page.locator('#city-save-status')).toContainText('your account');
+  await page.goto('/account.html');
+  await expect(page.locator('#saved-list')).toContainText('Charlotte');
+  await page.goto('/play/index.html#city/charlotte');
+  await page.locator('[data-action="save-city"]').click();
+  await expect(page.locator('#city-save-status')).toContainText('removed from your account');
+  await page.goto('/account.html');
+  await expect(page.locator('#saved-list')).toContainText('No saved cities yet');
+  await page.getByRole('button',{name:'Verify PayPal status'}).click();
+  await expect(page.locator('#billing-status')).toContainText('Verified tier: Free');
+});
