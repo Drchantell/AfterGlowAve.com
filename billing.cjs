@@ -78,6 +78,17 @@ function createBilling({db,member,parse,reply,error}) {
     const row=db.prepare("SELECT plan_key FROM subscriptions WHERE member_id=? AND mode=? AND status='ACTIVE_PAID' ORDER BY created_at DESC LIMIT 1").get(userId,mode);
     return row?.plan_key&&CATALOG[row.plan_key]?CATALOG[row.plan_key].tier:'free';
   };
+  async function verifiedVideoTier(userId){
+    // Video is a paid capability: never trust browser values, sandbox in production,
+    // stale webhooks, or a failed PayPal verification request.
+    if(!ready||(isProduction&&mode!=='live'))return 'free';
+    const row=currentRow(userId);
+    if(!row||row.status!=='ACTIVE_PAID')return 'free';
+    if(Date.now()-row.last_checked>2*60*1000){
+      try{await reconcile(row);}catch{return 'free';}
+    }
+    return tierOf(userId);
+  }
   function snapshot(userId){
     const record=currentRow(userId);
     const tier=tierOf(userId);
@@ -215,6 +226,6 @@ function createBilling({db,member,parse,reply,error}) {
     db.prepare('INSERT OR IGNORE INTO billing_events(event_id,received_at) VALUES(?,?)').run(body.id,Date.now());
     return reply(res,200,{ok:true});
   }
-  return {handle,publicConfig,snapshot,tierOf,ready};
+  return {handle,publicConfig,snapshot,tierOf,verifiedVideoTier,ready};
 }
 module.exports={createBilling,CATALOG,LOOK_CAP};
