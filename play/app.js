@@ -394,6 +394,12 @@ function updateSoundtrackButtons() {
   });
   app.querySelectorAll('[data-action="music-mute"]').forEach(control => {
     control.innerHTML = `${soundtrackAudio.muted ? "Unmute" : "Mute"}${icon(soundtrackAudio.muted ? "music" : "pause")}`;
+    control.disabled = !soundtrackCity;
+    control.title = soundtrackCity ? "Toggle audio output" : "Start a soundtrack before using mute";
+  });
+  app.querySelectorAll('[data-action="mix-next"]').forEach(control => {
+    control.disabled = soundtrackCity !== "ave-mix" || mixTransitioning;
+    control.title = control.disabled ? "Start the Ave mashup before skipping" : "Play the next mix segment";
   });
   app.querySelectorAll("[data-sound-volume]").forEach(control => { control.value = String(Math.round(soundtrackAudio.volume * 100)); });
   app.querySelectorAll("[data-mix-line]").forEach(line => {
