@@ -61,7 +61,7 @@ function valid(s,n){return typeof s==='string'&&s.trim().length>0&&s.trim().leng
 function email(s){return typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);}
 const rooms=createRoomQueue({db,member,parse,reply,error,cities:CITIES});
 const billing=createBilling({db,member,parse,reply,error});
-const video=createVideoService({db,member,parse,reply,error,tierOf:billing.tierOf});
+const video=createVideoService({db,member,parse,reply,error,tierOf:billing.tierOf,verifiedVideoTier:billing.verifiedVideoTier});
 async function api(req,res,url){
 const route=url.pathname,method=req.method;
 if(route==='/api/health'&&method==='GET')return reply(res,200,{ok:true,service:'AGA'});
