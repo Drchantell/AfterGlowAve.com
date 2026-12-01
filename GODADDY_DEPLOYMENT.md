@@ -45,7 +45,7 @@ This project currently uses **local SQLite** at `data/afterglow.sqlite`, or at `
 - Verify logins persist after a redeploy and restart without making the database web-accessible.
 - Add email verification, account deletion, password recovery, moderation, privacy policy, terms, and appropriate age safeguards, then security-test the production deployment.
 
-**Current scope:** landing page, city search, two local arcade games, member accounts, saved cities, and safety reports in source. **Not yet implemented:** live member video calls, live multiplayer gaming, payment/subscription checkout, and production-ready account management. Do not charge for unavailable features.
+**Current scope:** landing page, interactive DJ and city search, multiple local arcade and club games, member accounts, server-synchronized city favorites, waitlist seating, safety-report submission and PayPal subscription **integration code**. **Not yet production-ready:** live member-to-member video, live multiplayer rooms, moderation tooling, account recovery/deletion, production data durability and verified PayPal live merchant configuration. Do not charge for unavailable features.
 
 ## If you prefer ZIP upload
 
@@ -63,3 +63,20 @@ Use GitHub **Code → Download ZIP** from `Drchantell/AfterGoloAve`, then unzip 
 ## Validation
 
 In a supported Node.js environment run `npm run build` and `npm test`. GitHub Actions also runs browser tests. Check [AGA checks](https://github.com/Drchantell/AfterGoloAve/actions) for the latest results before publishing.
+
+## Deployment handoff — December 1, 2026
+
+**User has approved deploying the latest tested website.** Deployment approval is **not** approval to activate real billing or delete an existing WordPress site.
+
+The existing GoDaddy app was previously visible as **Apps → AfterglowAve → Settings → General** with a **Hosting plan → Attach to a plan** control and an eligible Node.js Web Hosting plan (10 Node.js app slots were shown available). **Use the existing app**; do not create a duplicate or buy hosting without explicit approval.
+
+1. Confirm GitHub repository `Drchantell/AfterGoloAve`, branch `main`, is connected. The repo has **not yet been renamed** to `AfterGlowAve`.
+2. Check the latest GitHub Actions result: [AGA checks](https://github.com/Drchantell/AfterGoloAve/actions). Only deploy a **green** commit, not one with pending or failed tests.
+3. Attach the existing GoDaddy app to the already-owned eligible hosting plan. Check the runtime uses Node.js 22.13+ and starts with `npm start` / `server.cjs`.
+4. Keep `ENABLE_PAYPAL_SUBSCRIPTIONS=false` until the PayPal Business merchant connection and safety readiness are separately verified. **Never set `APPROVE_LIVE_BILLING=true` during a site-preview launch.** Do not put business secrets in GitHub.
+5. Deploy GitHub `main` to the existing **preview**, verify `/api/health` responds, then test the regular homepage `/`, interactive DJ homepage `/play/`, city savings and account login, all eight arcade games, rooms queue, music Play/Mute/Volume and membership status.
+6. Confirm HTTPS and a durable private database with backup/restore before creating real member accounts. Do not expose real user information during testing; use synthetic accounts.
+7. After production readiness is reviewed, choose **Publish to Live** and connect `afterglowave.com` and `www.afterglowave.com` as supported. Verify both in a private/incognito browser, that the app and not default WordPress appears, that the stylesheet/audio load, and that `/api/health` returns OK.
+8. Do **not** delete the WordPress starter site until the domain is confirmed to serve AfterGlowAve correctly and you have approval.
+
+**This checklist is a handoff—not a claim that GoDaddy has been published.** The domain was not independently verifiable from the GitHub code environment. The first step requiring GoDaddy login must be completed in GoDaddy or a browser-capable Work session.
