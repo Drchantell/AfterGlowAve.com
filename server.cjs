@@ -1,6 +1,7 @@
 'use strict';
 const {createRoomQueue}=require('./rooms.cjs');
 const {createBilling}=require('./billing.cjs');
+const {createVideoService}=require('./video.cjs');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
 const ROOT=__dirname,PORT=Number(process.env.PORT||3000),PROD=process.env.NODE_ENV==='production';
@@ -13,7 +14,7 @@ db.exec('CREATE TABLE IF NOT EXISTS members(id INTEGER PRIMARY KEY, display_name
 db.exec('CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, expires INTEGER NOT NULL)');
 db.exec('CREATE TABLE IF NOT EXISTS saved_cities(member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, city TEXT NOT NULL, PRIMARY KEY(member_id,city))');
 db.exec('CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, category TEXT NOT NULL, details TEXT NOT NULL, created INTEGER NOT NULL)');
-const pages={'/':'index.html','/index.html':'index.html','/cities.html':'cities.html','/arcade.html':'arcade.html','/account.html':'account.html','/rooms.html':'rooms.html','/assets/aga-neon.webp':'assets/aga-neon.webp'};
+const pages={'/':'index.html','/index.html':'index.html','/cities.html':'cities.html','/arcade.html':'arcade.html','/account.html':'account.html','/rooms.html':'rooms.html','/video.html':'video.html','/assets/aga-neon.webp':'assets/aga-neon.webp'};
 const playTypes = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.mp3':'audio/mpeg','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml'};
 pages['/play/'] = 'play/index.html';
 for (const directory of ['play', 'play/assets']) {
@@ -36,8 +37,9 @@ function limited(req){
  const ip=req.socket.remoteAddress||'unknown',route=String(req.url||'').split('?')[0],now=Date.now();
  // Separate sensitive auth attempts from harmless page-data and room-status polling.
  // Avoid one busy shared IP disabling unrelated pages or all members in a lobby.
- const bucket=['/api/login','/api/register'].includes(route)?route:route==='/api/rooms'?'room-status':'other';
- const limit=bucket==='room-status'?120:bucket==='other'?160:30;
+ const bucket=['/api/login','/api/register'].includes(route)?route:
+  ['/api/rooms','/api/video/call','/api/video/events'].includes(route)?'realtime-poll':route==='/api/video/signal'?'video-signal':'other';
+ const limit=bucket==='realtime-poll'?360:bucket==='video-signal'?240:bucket==='other'?160:30;
  const key=ip+'|'+bucket;
  let b=rate.get(key);if(!b||now-b.t>60000)b={t:now,n:0};b.n++;rate.set(key,b);
  if(rate.size>2000){for(const [k,v] of rate){if(now-v.t>60000)rate.delete(k);}}
@@ -54,6 +56,7 @@ function valid(s,n){return typeof s==='string'&&s.trim().length>0&&s.trim().leng
 function email(s){return typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);}
 const rooms=createRoomQueue({db,member,parse,reply,error,cities:CITIES});
 const billing=createBilling({db,member,parse,reply,error});
+const video=createVideoService({db,member,parse,reply,error,tierOf:billing.tierOf});
 async function api(req,res,url){
 const route=url.pathname,method=req.method;
 if(route==='/api/health'&&method==='GET')return reply(res,200,{ok:true,service:'AGA'});
@@ -61,6 +64,7 @@ if(limited(req))return error(res,429,'Too many requests');
 if(!['GET','HEAD'].includes(method)&&req.headers.origin&&req.headers.origin!==(process.env.PUBLIC_ORIGIN||((PROD?'https':'http')+'://'+req.headers.host)))return error(res,403,'Origin not allowed');
 if(route==='/api/rooms'||route.startsWith('/api/rooms/'))return rooms.handle(req,res,url);
 if(route.startsWith('/api/billing/')||route==='/api/looks')return billing.handle(req,res,url);
+if(route.startsWith('/api/video/'))return video.handle(req,res,url);
 if(route==='/api/register'&&method==='POST'){const b=await parse(req),name=b.displayName,emailAddress=typeof b.email==='string'?b.email.trim().toLowerCase():'';
 if(!valid(name,60)||!email(emailAddress)||typeof b.password!=='string'||b.password.length<12||b.password.length>128||b.adultConfirmed!==true)return error(res,400,'Valid name, email, 12-character minimum password and 18+ confirmation required');
 if(db.prepare('SELECT id FROM members WHERE email=?').get(emailAddress))return error(res,409,'Account already exists');
@@ -92,7 +96,7 @@ res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy
 const url=new URL(req.url,'http://localhost');
 if(url.pathname==='/play'&&['GET','HEAD'].includes(req.method)){res.writeHead(308,{'Location':'/play/','Cache-Control':'no-store'});return res.end();}
 if(url.pathname.startsWith('/api/'))return await api(req,res,url);
-if (url.pathname.startsWith('/play/')) res.setHeader('Permissions-Policy','geolocation=(), camera=(self), microphone=(self)');
+if (url.pathname.startsWith('/play/')||url.pathname==='/video.html') res.setHeader('Permissions-Policy','geolocation=(), camera=(self), microphone=(self)');
 const file=Object.hasOwn(pages,url.pathname) && pages[url.pathname];if(!file||!['GET','HEAD'].includes(req.method))return error(res,404,'Not found');
 const full=path.join(ROOT,file);fs.stat(full,(e,stat)=>{if(e||!stat.isFile())return error(res,404,'Not found');
 const type=playTypes[path.extname(file)];
