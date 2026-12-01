@@ -10,11 +10,15 @@ test('private video date requires two signed-in members, host approval, readines
  const db=new DatabaseSync(':memory:');
  try{
   db.exec("PRAGMA foreign_keys=ON;CREATE TABLE members(id INTEGER PRIMARY KEY,display_name TEXT NOT NULL);INSERT INTO members VALUES(1,'Alex'),(2,'Jordan'),(3,'Taylor');");
-  const reply=(_res,status,data)=>({status,data});
+  let lastReply=null;
+  const reply=(_res,status,data)=>{lastReply={status,data};return lastReply;};
   const error=(_res,status,msg)=>reply(null,status,{error:msg});
   const member=req=>req.user?{id:req.user}:null;
   const service=createVideoService({db,member,parse:async req=>req.data||{},reply,error,tierOf:()=> 'free'});
-  const act=(route,method='GET',data={},user=1)=>service.handle({user,method,data},null,new URL('https://aga.example'+route));
+  const act=async(route,method='GET',data={},user=1)=>{
+    lastReply=null;
+    return await service.handle({user,method,data},null,new URL('https://aga.example'+route))||lastReply;
+  };
   assert.equal((await act('/api/video/config','GET',{},0)).status,401);
   const config=await act('/api/video/config');
   assert.equal(config.status,200);assert.equal(config.data.eligible,true);
