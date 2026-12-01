@@ -38,8 +38,13 @@ function limited(req){
  // Separate sensitive auth attempts from harmless page-data and room-status polling.
  // Avoid one busy shared IP disabling unrelated pages or all members in a lobby.
  const bucket=['/api/login','/api/register'].includes(route)?route:
-  ['/api/rooms','/api/video/call','/api/video/events'].includes(route)?'realtime-poll':route==='/api/video/signal'?'video-signal':'other';
- const limit=bucket==='realtime-poll'?360:bucket==='video-signal'?240:bucket==='other'?160:(PROD?30:120);
+  ['/api/rooms','/api/video/call','/api/video/events'].includes(route)?'realtime-poll':
+  route==='/api/video/signal'?'video-signal':
+  ['GET','HEAD'].includes(req.method)&&['/api/me','/api/cities','/api/saved-cities','/api/billing/config','/api/billing/me','/api/video/config'].includes(route)?'account-reads':'other';
+ const limit=bucket==='realtime-poll'?(PROD?360:3000):
+    bucket==='video-signal'?(PROD?240:1000):
+    bucket==='account-reads'?(PROD?480:4000):
+    bucket==='other'?(PROD?160:2000):(PROD?30:120);
  const key=ip+'|'+bucket;
  let b=rate.get(key);if(!b||now-b.t>60000)b={t:now,n:0};b.n++;rate.set(key,b);
  if(rate.size>2000){for(const [k,v] of rate){if(now-v.t>60000)rate.delete(k);}}
