@@ -370,7 +370,10 @@ async function playMixSegment(index) {
       if (status) status.textContent = "Audio is unavailable. Tap Play to try again.";
     }
   } finally {
-    if (request === soundtrackRequest) mixTransitioning = false;
+    if (request === soundtrackRequest){
+      mixTransitioning = false;
+      updateSoundtrackButtons();
+    }
   }
 }
 
