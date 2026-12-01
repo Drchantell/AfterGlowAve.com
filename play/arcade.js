@@ -2,6 +2,29 @@
 const table = document.querySelector('#table');
 const menu = document.querySelector('#menu');
 const names = ['Spades','Tunk','Backgammon','Chess','Neon Maze','Golf Solitaire','Mini Sudoku','City Word Search'];
+const cabinetArt=['♠','♥','⚄','♞','◈','♣','▦','✦'];
+const cabinetLabels=['CARD TABLE','CLASSIC CARDS','DICE LOUNGE','STRATEGY','NEON ACTION','SOLITAIRE','BRAIN GAME','WORD QUEST'];
+const cabinetTones=['#ff5db8','#f9cc8f','#8cf4d2','#c7a5ff','#5dfbf3','#edcd9f','#94bfff','#fa9de9'];
+let soundEnabled=false,ctx=null;
+const soundButton=document.querySelector('#arcade-sound');
+function chirp(freq=480){
+ if(!soundEnabled)return;
+ try{
+  const AudioCtor=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtor)return;
+  ctx ||= new AudioCtor();if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+  const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;
+  o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.035,t);
+  g.gain.exponentialRampToValueAtTime(.0001,t+.12);o.connect(g);g.connect(ctx.destination);
+  o.start(t);o.stop(t+.13);
+ }catch{/* Sound is optional and gameplay remains available. */}
+}
+soundButton?.addEventListener('click',()=>{
+ soundEnabled=!soundEnabled;
+ soundButton.setAttribute('aria-pressed',String(soundEnabled));
+ soundButton.innerHTML='Sound: '+(soundEnabled?'On':'Off')+' <span aria-hidden="true">♫</span>';
+ if(soundEnabled)chirp(680);
+});
 let game, state;
 const range = n => Array.from({length:n},(_,i)=>i);
 function shuffle(cards) {
@@ -17,7 +40,10 @@ const rank = c => c%13;
 const card = c => 'A23456789TJQK'[rank(c)].replace('T','10')+'♣♦♥♠'[suit(c)];
 const strength = c => (rank(c)+12)%13;
 const points = c => Math.min(rank(c)+1,10);
-const btn = (label,action,disabled=false) => '<button type="button" data-act="'+action+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
+const btn=(label,action,disabled=false)=>{
+ const cardFace=/^(card|drop)-\d+$/.test(action),red=cardFace&&/[♥♦]/.test(String(label));
+ return '<button type="button" data-act="'+action+'"'+(cardFace?' class="card-face '+(red?'red':'black')+'"':'')+' '+(disabled?'disabled':'')+'>'+label+'</button>';
+};
 function start(n) {
   game=n; const cards=deck();state={note:'',over:false};
   if(n===0) Object.assign(state,{hands:range(4).map(i=>cards.slice(i*13,i*13+13)),turn:0,trick:[],wins:[0,0],broken:false,players:['You','West','Partner','East'],bid:null});
@@ -120,7 +146,7 @@ function bgUI(){
  const s=state;
  const points=range(24).map(i=>'<span style="padding:4px;border:1px solid #777">'+(i+1)+'<br>'+(s.board[i]?(s.board[i]>0?'○':'●')+Math.abs(s.board[i]):'·')+'</span>').join('');
  const label=i=>i<0||i>23?'Bar':i+1;
- return '<p>Two players on one device. White moves toward point 24, Black toward point 1. Pick a legal move below the board. First to bear off 15 wins.</p><p>'+['White','Black'][s.turn]+' to play · Bar '+s.bar.join(' / ')+' · Off '+s.off.join(' / ')+'</p><div style="display:grid;grid-template-columns:repeat(12,1fr);text-align:center;font-size:clamp(10px,2.8vw,16px)">'+points+'</div><p>'+(!s.dice.length?btn('Roll dice','roll',s.over):'Dice '+s.dice.join(' · '))+'</p>'+bestBg(s).map(({m},i)=>btn(label(m.from)+' → '+(m.to<0||m.to>23?'Off':m.to+1)+' ('+m.d+')','move-'+i)).join(' ');
+ return '<p>Two players on one device. White moves toward point 24, Black toward point 1. Pick a legal move below the board. First to bear off 15 wins.</p><p>'+['White','Black'][s.turn]+' to play · Bar '+s.bar.join(' / ')+' · Off '+s.off.join(' / ')+'</p><div class="backgammon-board" role="img" aria-label="Backgammon playing board">'+points+'</div><p>'+(!s.dice.length?btn('Roll dice','roll',s.over):'Dice '+s.dice.join(' · '))+'</p>'+bestBg(s).map(({m},i)=>btn(label(m.from)+' → '+(m.to<0||m.to>23?'Off':m.to+1)+' ('+m.d+')','move-'+i)).join(' ');
 }
 function bgAction(a,id){
  const s=state;
@@ -211,15 +237,18 @@ function mazeAction(dir){
  if(s.pos===s.ghost||!s.dots.size){s.over=true;s.note=s.pos===s.ghost?'Caught! Try another run.':'Every light collected. You win!';}
 }
 function render(){
- menu.innerHTML=names.map((n,i)=>btn(n,'open-'+i)).join('');
- table.innerHTML='<h2>'+names[game]+'</h2>'+[spadesUI,tunkUI,bgUI,chessUI,mazeUI,golfUI,sudokuUI,wordUI][game]()+'<p>'+state.note+'</p>'+btn('New game','reset');
+ menu.innerHTML=names.map((n,i)=>'<button type="button" class="cabinet" data-act="open-'+i+'" style="--cab-tone:'+cabinetTones[i]+'" aria-pressed="'+(i===game)+'"><span class="cab-art" aria-hidden="true">'+cabinetArt[i]+'</span><span class="cab-label">'+n+'</span><span class="cab-category">'+cabinetLabels[i]+'</span><span class="cab-play">'+(i===game?'● NOW PLAYING':'▶ PLAY GAME')+'</span></button>').join('');
+ table.innerHTML='<h2>'+names[game]+'</h2>'+[spadesUI,tunkUI,bgUI,chessUI,mazeUI,golfUI,sudokuUI,wordUI][game]()+'<p class="game-feedback">'+state.note+'</p>'+'<button type="button" class="game-reset" data-act="reset">↻ New game</button>';
+ const title=document.querySelector('#machine-title');if(title)title.textContent=names[game].toUpperCase()+' · AFTERGLOW ARCADE';
+ const message=document.querySelector('#arcade-announcer');if(message)message.textContent=state.note || names[game]+' ready';
 }
 document.addEventListener('click',event=>{
  const control=event.target.closest('[data-act]');if(!control)return;
  const [action,arg]=control.dataset.act.split('-'),id=Number(arg);
- if(action==='open')return start(id);
- if(action==='reset')return start(game);
+ if(action==='open'){chirp(620);return start(id);}
+ if(action==='reset'){chirp(500);return start(game);}
  if(state.over)return;
+ chirp(370);
  if(game===0){
   if(action==='bid')state.bid=id;else trickPlay(id);
   while(state.turn!==0&&!state.over)trickPlay(spadesOptions(state).slice().sort((a,b)=>strength(a)-strength(b))[0]);
@@ -234,6 +263,6 @@ document.addEventListener('click',event=>{
 });
 document.addEventListener('keydown',e=>{
  const dir=e.key.replace('Arrow','').toLowerCase();
- if(game===4&&!state.over&&Object.hasOwn(directions,dir)){e.preventDefault();mazeAction(dir);render();}
+ if(game===4&&!state.over&&Object.hasOwn(directions,dir)){e.preventDefault();chirp(365);mazeAction(dir);render();}
 });
 start(0);
