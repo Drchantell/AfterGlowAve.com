@@ -120,6 +120,42 @@ const countries = [...new Set(Object.values(cities).map(countryFor))].sort(alpha
 const cityIds = Object.keys(cities).sort((a, b) => alphabetic(cities[a].name, cities[b].name));
 const options = names => names.map(name => `<option>${name}</option>`).join("");
 let savedOnly = false;
+let serverFavorites = false;
+let favoriteRequestPending = false;
+
+async function refreshSavedCities() {
+  try {
+    const response=await fetch("/api/me",{credentials:"same-origin",cache:"no-store"});
+    if(!response.ok){serverFavorites=false;return;}
+    const dataResponse=await fetch("/api/saved-cities",{credentials:"same-origin",cache:"no-store"});
+    if(!dataResponse.ok)throw Error("Unable to load account favorites");
+    const data=await dataResponse.json();
+    const lookup=new Map(cityIds.map(id=>[cities[id].name,id]));
+    savedCities=Array.isArray(data.cities)?[...new Set(data.cities.map(name=>lookup.get(name)).filter(Boolean))]:[];
+    serverFavorites=true;
+    setPreference("saved-cities",JSON.stringify(savedCities));
+  }catch(err){serverFavorites=false;console.warn("Could not sync account favorites",err);}
+}
+async function changeSavedCity(control) {
+  if(favoriteRequestPending)return;
+  favoriteRequestPending=true;control.disabled=true;
+  const id=state.city,alreadySaved=savedCities.includes(id);
+  try {
+    if(serverFavorites){
+      const response=await fetch("/api/saved-cities",{method:alreadySaved?"DELETE":"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({city:cities[id].name})});
+      if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error||"Could not update your favorites");}
+    }
+    savedCities=alreadySaved?savedCities.filter(x=>x!==id):[...savedCities,id];
+    setPreference("saved-cities",JSON.stringify(savedCities));
+    control.setAttribute("aria-pressed",String(!alreadySaved));
+    control.innerHTML=(alreadySaved?"Save city":"Saved city")+icon("bookmark");
+    const status=app.querySelector("#city-save-status");
+    if(status)status.textContent=alreadySaved?"City removed from "+(serverFavorites?"your account.":"this device."):
+      "City saved "+(serverFavorites?"to your account.":"on this device. Log in to sync across devices.");
+  }catch(err){const status=app.querySelector("#city-save-status");if(status)status.textContent=err.message;}
+  finally{favoriteRequestPending=false;control.disabled=false;}
+}
+
 
 function plannedActivity() {
   return currentCity().picks[datePlans[state.city]];
@@ -273,6 +309,7 @@ function cityView() {
     <div class="actions">${link("Ride the elevator", route("club",state.city,"0"), "primary", "arrow")}${link("Take a city cab", route("cab"), "ghost", "pin")}
       ${link("Make a date card", nightRoute(state.city, datePlans[state.city] || 0), "soft", "heart")}
       ${button(savedCities.includes(state.city) ? "Saved city" : "Save city", "save-city", "ghost", "bookmark", `aria-pressed="${savedCities.includes(state.city)}"`)}</div>
+    <p id="city-save-status" role="status" aria-live="polite"></p>
     ${city.soundtrack ? `<div class="city-sound">
       ${button("Play soundtrack", "soundtrack", "ghost", "music", `data-track-city="${state.city}"`)}
       <span>${city.soundtrack.genre}</span><small data-soundtrack-status role="status"></small>
@@ -367,7 +404,12 @@ function updateSoundtrackButtons() {
 
 async function toggleSoundtrack(control) {
   const cityId = control.dataset.trackCity;
-  const track = cityId === "ave-mix" ? null : cities[cityId].soundtrack;
+  const track = cityId === "ave-mix" ? null : cities[cityId]?.soundtrack;
+  if(cityId!=="ave-mix"&&!track){
+    const note=app.querySelector("[data-soundtrack-status]");
+    if(note)note.textContent="Music for this city is not available yet.";
+    return;
+  }
   if (soundtrackCity === cityId) {
     stopSoundtrack();
     return;
@@ -383,7 +425,7 @@ async function toggleSoundtrack(control) {
   if (soundtrackAudio.volume === 0) soundtrackAudio.volume = 0.85;
   if (!soundtrackAudio.src.endsWith("/" + track.file)) soundtrackAudio.src = "assets/" + track.file;
   const status = app.querySelector(cityId === "ave-mix" ? "[data-mix-status]" : "[data-soundtrack-status]");
-  status.textContent = "";
+  if(status)status.textContent = "";
   control.disabled = true;
   try {
     await soundtrackAudio.play();
@@ -394,7 +436,7 @@ async function toggleSoundtrack(control) {
   } catch {
     if (request === soundtrackRequest) {
       stopSoundtrack();
-      status.textContent = "Soundtrack unavailable. Try again.";
+      if(status)status.textContent = "Soundtrack unavailable. Try again.";
     }
   } finally {
     control.disabled = false;
@@ -800,14 +842,9 @@ app.addEventListener("click", async (event) => {
       control.setAttribute("aria-pressed", String(savedOnly));
       updateDestinations();
       break;
-    case "save-city": {
-      const alreadySaved = savedCities.includes(state.city);
-      savedCities = alreadySaved ? savedCities.filter(id => id !== state.city) : [...savedCities, state.city];
-      setPreference("saved-cities", JSON.stringify(savedCities));
-      control.setAttribute("aria-pressed", String(!alreadySaved));
-      control.innerHTML = `${alreadySaved ? "Save city" : "Saved city"}${icon("bookmark")}`;
+    case "save-city":
+      await changeSavedCity(control);
       break;
-    }
     case "plan": {
       const index = Number(control.dataset.index);
       const clearing = datePlans[state.city] === index;
@@ -824,7 +861,7 @@ app.addEventListener("click", async (event) => {
       syncPreferences();
       break;
     case "soundtrack":
-      toggleSoundtrack(control);
+      await toggleSoundtrack(control);
       break;
     case "mix-next":
       advanceMix();
@@ -932,4 +969,4 @@ window.addEventListener("pageshow", (event) => {
   if (event.persisted && ["video", "city"].includes(currentView)) redraw();
 });
 readRoute(true);
-refreshMembership().then(()=>{if(currentView)redraw();});
+Promise.all([refreshMembership(),refreshSavedCities()]).then(()=>{if(currentView)redraw();});
