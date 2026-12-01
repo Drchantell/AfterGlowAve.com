@@ -16,7 +16,7 @@ const cleanCode=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{16,32}$/.test(v);
 const cleanId=v=>typeof v==='string'&&/^[a-f0-9]{32}$/.test(v);
 const h=v=>crypto.createHash('sha256').update(v).digest('hex');
 
-function createVideoService({db,member,parse,reply,error,tierOf}){
+function createVideoService({db,member,parse,reply,error,tierOf,verifiedVideoTier}){
  db.exec("CREATE TABLE IF NOT EXISTS video_calls(id TEXT PRIMARY KEY, code_hash TEXT NOT NULL UNIQUE, host_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, guest_id INTEGER REFERENCES members(id) ON DELETE SET NULL, status TEXT NOT NULL, host_ready INTEGER NOT NULL DEFAULT 0, guest_ready INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, host_seen INTEGER NOT NULL, guest_seen INTEGER NOT NULL DEFAULT 0)");
  db.exec("CREATE INDEX IF NOT EXISTS video_host_idx ON video_calls(host_id,status)");
  db.exec("CREATE INDEX IF NOT EXISTS video_guest_idx ON video_calls(guest_id,status)");
@@ -94,8 +94,12 @@ function createVideoService({db,member,parse,reply,error,tierOf}){
    if(!user){error(res,401,'Log in to start a private video date');return null;}
    return user;
  }
- function eligibleOrError(user,res){
+ async function eligibleOrError(user,res){
    if(!canVideo(user)){error(res,403,publicConfig(user).message);return false;}
+   if(!pilot){
+     const trustedTier=typeof verifiedVideoTier==='function'?await verifiedVideoTier(user.id):'free';
+     if(trustedTier==='free'){error(res,403,'A freshly verified Plus or VIP payment is required for live video.');return false;}
+   }
    return true;
  }
  function validSignal(kind,payload){
@@ -116,9 +120,19 @@ function createVideoService({db,member,parse,reply,error,tierOf}){
    const user=requireMember(req,res);
    if(!user)return;
    const now=Date.now();cleanUp(now);
-   if(route==='/api/video/config'&&method==='GET')return reply(res,200,publicConfig(user));
+   if(route==='/api/video/config'&&method==='GET'){
+     const cfg=publicConfig(user);
+     if(cfg.eligible&&!pilot){
+       const trustedTier=typeof verifiedVideoTier==='function'?await verifiedVideoTier(user.id):'free';
+       if(trustedTier==='free'){
+         cfg.eligible=false;cfg.iceServers=[];
+         cfg.message='Video dates require a freshly verified Plus or VIP subscription.';
+       }
+     }
+     return reply(res,200,cfg);
+   }
    if(route==='/api/video/create'&&method==='POST'){
-     if(!eligibleOrError(user,res))return;
+     if(!await eligibleOrError(user,res))return;
      const active=db.prepare("SELECT id FROM video_calls WHERE (host_id=? OR guest_id=?) AND status IN ('invited','pending','approved') AND expires_at>? LIMIT 1").get(user.id,user.id,now);
      if(active)return error(res,409,'Please end your previous invitation before starting another.');
      const id=crypto.randomBytes(16).toString('hex'),code=crypto.randomBytes(15).toString('base64url');
@@ -127,7 +141,7 @@ function createVideoService({db,member,parse,reply,error,tierOf}){
      return reply(res,201,{...summary(load(id,user.id),user.id),inviteCode:code});
    }
    if(route==='/api/video/join'&&method==='POST'){
-     if(!eligibleOrError(user,res))return;
+     if(!await eligibleOrError(user,res))return;
      const body=await parse(req);
      if(!cleanCode(body.code))return error(res,400,'Enter a valid private invitation code');
      const row=db.prepare("SELECT * FROM video_calls WHERE code_hash=? AND status IN ('invited','pending') AND expires_at>?").get(h(body.code),now);
@@ -155,7 +169,7 @@ function createVideoService({db,member,parse,reply,error,tierOf}){
      return reply(res,200,summary(load(row.id,user.id),user.id));
    }
    if(route==='/api/video/accept'&&method==='POST'){
-     if(!eligibleOrError(user,res))return;
+     if(!await eligibleOrError(user,res))return;
      if(myRole!=='host'||row.status!=='pending'||!row.guest_id)return error(res,409,'No member waiting for your approval');
      if(blocked(row.host_id,row.guest_id))return error(res,403,'Blocked connection');
      db.prepare("UPDATE video_calls SET status='approved',expires_at=?,host_seen=? WHERE id=?").run(now+CALL_TTL,now,row.id);
@@ -171,7 +185,7 @@ function createVideoService({db,member,parse,reply,error,tierOf}){
      return reply(res,200,{status:'ended'});
    }
    if(route==='/api/video/ready'&&method==='POST'){
-     if(!eligibleOrError(user,res))return;
+     if(!await eligibleOrError(user,res))return;
      if(row.status!=='approved'||!row.guest_id)return error(res,409,'Both people must approve the invitation first');
      const key=myRole==='host'?'host_ready':'guest_ready';
      db.prepare('UPDATE video_calls SET '+key+'=?, '+(myRole==='host'?'host_seen':'guest_seen')+'=? WHERE id=?')
@@ -186,7 +200,7 @@ function createVideoService({db,member,parse,reply,error,tierOf}){
      return reply(res,200,{events});
    }
    if(route==='/api/video/signal'&&method==='POST'){
-     if(!eligibleOrError(user,res))return;
+     if(!await eligibleOrError(user,res))return;
      if(row.status!=='approved'||!row.host_ready||!row.guest_ready||!row.guest_id)
        return error(res,409,'Both members must enable their cameras before connecting');
      if(!validSignal(body.kind,body.payload))return error(res,400,'Invalid WebRTC signaling message');
