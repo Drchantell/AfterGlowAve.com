@@ -46,7 +46,13 @@ async function init(){try{const r=await request('/api/me');guest.classList.add('
 async function billingStatus(verify=false){
  const status=byId('billing-status'),cancel=byId('cancel-billing');
  try{
-   if(verify){await request('/api/billing/confirm','POST',{});}
+   if(verify){
+     const config=await request('/api/billing/config');
+     if(config.enabled){
+       try{await request('/api/billing/confirm','POST',{});}
+       catch(e){if(!/No PayPal subscription found/.test(e.message))throw e;}
+     }
+   }
    const data=await request('/api/billing/me');
    const labels={free:'Free',plus:'Plus',vip:'AGA VIP'};
    status.textContent='Verified tier: '+(labels[data.tier]||'Free')+' · PayPal status: '+data.status+'. '+
