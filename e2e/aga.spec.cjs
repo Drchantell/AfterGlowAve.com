@@ -216,3 +216,64 @@ test('all eight standalone arcade game selector buttons open a playable board wi
  }
  expect(errors).toEqual([]);
 });
+
+
+test('two authenticated adults mutually accept and connect a real private WebRTC video date',async({browser})=>{
+ test.setTimeout(90_000);
+ const origin='http://127.0.0.1:3107';
+ const hostContext=await browser.newContext({baseURL:origin,permissions:['camera','microphone']});
+ const guestContext=await browser.newContext({baseURL:origin,permissions:['camera','microphone']});
+ try{
+  const unique=Date.now()+'-'+Math.random().toString(36).slice(2);
+  const register=async(context,name,email)=>{
+   const r=await context.request.post(origin+'/api/register',{data:{displayName:name,email,password:'ThisIsAnExtraLongTestPassword123!',adultConfirmed:true}});
+   expect(r.status()).toBe(201);
+  };
+  await register(hostContext,'Video Host','video-host-'+unique+'@example.test');
+  await register(guestContext,'Video Guest','video-guest-'+unique+'@example.test');
+  const host=await hostContext.newPage(),guest=await guestContext.newPage();
+  const errors=[];
+  host.on('pageerror',e=>errors.push('host: '+e.message));
+  guest.on('pageerror',e=>errors.push('guest: '+e.message));
+  await host.goto('/video.html');
+  await expect(host.locator('#create-invite')).toBeEnabled();
+  await host.locator('#create-invite').click();
+  await expect(host.locator('#invite-link')).toHaveValue(/\/video\.html\?invite=/);
+  const url=await host.locator('#invite-link').inputValue();
+  await guest.goto(url);
+  await expect(guest.locator('#join-invite')).toBeEnabled();
+  await guest.locator('#join-invite').click();
+  await expect(host.locator('#guest-approval')).toBeVisible({timeout:15000});
+  await expect(host.locator('#guest-request-name')).toHaveText('Video Guest');
+  await expect(guest.locator('#start-media')).toBeDisabled();
+  await host.locator('#accept-guest').click();
+  await expect(host.locator('#start-media')).toBeEnabled();
+  await expect(guest.locator('#start-media')).toBeEnabled({timeout:15000});
+  await host.locator('#start-media').click();
+  await guest.locator('#start-media').click();
+  await expect(host.locator('#local-placeholder')).toBeHidden({timeout:20000});
+  await expect(guest.locator('#local-placeholder')).toBeHidden({timeout:20000});
+  await expect(host.locator('#remote-placeholder')).toBeHidden({timeout:25000});
+  await expect(guest.locator('#remote-placeholder')).toBeHidden({timeout:25000});
+  await expect(host.locator('#call-state')).toContainText('Connected!',{timeout:25000});
+  await host.locator('#toggle-mic').click();
+  await expect(host.locator('#toggle-mic')).toHaveText('Unmute microphone');
+  await host.locator('#toggle-camera').click();
+  await expect(host.locator('#local-placeholder')).toBeVisible();
+  await host.locator('#toggle-camera').click();
+  await expect(host.locator('#local-placeholder')).toBeHidden();
+  await host.locator('#toggle-games').click();
+  await expect(host.locator('#game-during-call')).toBeVisible();
+  await host.locator('#end-call').click();
+  await expect(guest.locator('#call-state')).toContainText('ended',{timeout:12000});
+  expect(errors).toEqual([]);
+ }finally{await Promise.all([hostContext.close(),guestContext.close()]);}
+});
+
+test('video date requires login and does not expose camera controls to anonymous visitors',async({page})=>{
+ await page.goto('/video.html');
+ await expect(page.locator('#account-status')).toContainText('Please log in');
+ await expect(page.locator('#create-invite')).toBeDisabled();
+ await expect(page.locator('#join-invite')).toBeDisabled();
+ await expect(page.locator('#local-video')).toHaveJSProperty('srcObject',null);
+});
