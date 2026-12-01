@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#150a27">
+<meta name="description" content="Private face-to-face video dates on AfterGlowAve. Share an invitation, accept each other, and connect securely.">
+<title>Live Video Date · AfterGlowAve</title>
+<link rel="stylesheet" href="/play/video-date.css">
+<link rel="icon" href="/play/assets/aga-icon.png">
+<script src="/play/video-date.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#video-main">Skip to video date</a>
+<header class="site-header">
+ <a class="brand" href="/play/"><img src="/assets/aga-neon.webp" width="680" height="375" alt="AGA neon logo"><strong>AfterGlowAve</strong></a>
+ <nav aria-label="Primary navigation">
+  <a href="/play/">The Club</a><a href="/rooms.html">Club Rooms</a>
+  <a href="/play/arcade.html">Arcade</a><a href="/account.html#login">Log In</a>
+  <a class="join" href="/account.html#register">Join Now</a>
+ </nav>
+</header>
+<main id="video-main">
+ <section class="hero">
+  <p class="eyebrow"><span class="signal-dot" aria-hidden="true"></span> THE AVE · LIVE FACE TO FACE</p>
+  <h1>Make a connection.<br><em>See the spark.</em></h1>
+  <p>Invite someone you choose to a private video date. Both of you must sign in and agree before either camera or microphone connects.</p>
+  <p class="privacy-promise">No random strangers. No recordings. You control your camera, microphone, and End Call button.</p>
+ </section>
+ <p id="account-status" class="account-status" role="status">Checking your account and video availability…</p>
+ <section class="invitation-grid" aria-label="Video invitations">
+  <article class="panel">
+   <span class="panel-number">01</span>
+   <h2>Host a private date</h2>
+   <p>Generate a one-time invitation to send to someone you want to meet. You approve their request before the connection begins.</p>
+   <button type="button" class="primary" id="create-invite" disabled>Create private invite</button>
+   <div id="invite-result" hidden>
+    <label for="invite-link">Your private invitation link</label>
+    <input id="invite-link" readonly aria-label="Private invitation link">
+    <div class="actions">
+     <button id="copy-link" type="button">Copy invite link</button>
+     <button id="share-link" type="button">Share invite</button>
+    </div>
+    <p>Only send this invitation to someone you trust. It expires after 20 minutes if it isn't accepted.</p>
+   </div>
+  </article>
+  <article class="panel">
+   <span class="panel-number">02</span>
+   <h2>Join a private date</h2>
+   <p>Paste the code or open a link someone sends you. Ask to join, then wait for your host to approve you.</p>
+   <form id="join-form">
+    <label for="join-code">Private invitation code</label>
+    <input id="join-code" type="text" minlength="16" maxlength="32" autocomplete="off" spellcheck="false" placeholder="Invitation code" required>
+    <button type="submit" class="secondary" id="join-invite" disabled>Request to join</button>
+   </form>
+  </article>
+ </section>
+ <section id="call-panel" class="call-panel" hidden aria-label="Private video call">
+  <div class="call-top">
+   <div><p class="eyebrow">PRIVATE ONE-TO-ONE CONNECTION</p><h2 id="call-heading">Your video date</h2></div>
+   <span class="call-time" id="call-clock" aria-label="Elapsed call time">00:00</span>
+  </div>
+  <p id="call-state" class="call-state" role="status" aria-live="polite">Preparing your private room…</p>
+  <div class="guest-approval" id="guest-approval" hidden>
+   <p><strong id="guest-request-name">A member</strong> has requested to meet you.</p>
+   <p>Only approve someone you intended to invite. Your camera and microphone remain off until you choose to start them.</p>
+   <div class="actions"><button id="accept-guest" class="primary" type="button">Accept this person</button>
+   <button id="decline-guest" class="secondary" type="button">Decline invitation</button></div>
+  </div>
+  <div class="video-grid">
+   <div class="video-frame remote-frame">
+    <video id="remote-video" autoplay playsinline aria-label="Your date's live video"></video>
+    <div id="remote-placeholder" class="video-placeholder"><span aria-hidden="true">♡</span><strong>Waiting for your date</strong><small>Connect only after you both agree</small></div>
+    <div class="video-label"><span class="signal-dot" aria-hidden="true"></span><span id="remote-name">Your date</span></div>
+    <button type="button" id="tap-audio" class="audio-prompt" hidden>Tap to hear your date</button>
+   </div>
+   <div class="video-frame self-frame">
+    <video id="local-video" autoplay muted playsinline aria-label="Your own camera preview"></video>
+    <div id="local-placeholder" class="video-placeholder"><span aria-hidden="true">♢</span><strong>Your camera is off</strong><small>Your video is never turned on automatically</small></div>
+    <div class="video-label">You · local preview</div>
+   </div>
+  </div>
+  <div class="call-actions" aria-label="Video date controls">
+   <button id="start-media" class="primary" type="button" disabled>Turn on camera &amp; microphone</button>
+   <button id="toggle-mic" type="button" disabled>Mute microphone</button>
+   <button id="toggle-camera" type="button" disabled>Turn camera off</button>
+   <button id="toggle-games" type="button">Play an arcade game alongside video</button>
+   <button id="end-call" class="danger" type="button">End call</button>
+  </div>
+  <p class="fine-print">You may mute yourself or stop your video at any time. Your date can never turn on your devices. Live video and audio are encrypted in transit; browser and device permissions still apply.</p>
+  <section id="game-during-call" hidden aria-label="Optional arcade alongside video">
+   <h3>Break the ice with a game</h3>
+   <p>Play a local game while your video date stays visible above. Shared multiplayer turns are not enabled yet.</p>
+   <iframe title="AfterGlowAve arcade while on video" id="call-arcade" loading="lazy" referrerpolicy="same-origin"></iframe>
+  </section>
+  <div class="safety-actions">
+   <button id="block-peer" type="button" class="safety" disabled>Block this member</button>
+   <button id="report-peer" type="button" class="safety" disabled>Report this date</button>
+  </div>
+  <form id="report-form" hidden>
+   <h3>Report a safety concern</h3>
+   <label for="report-category">What happened?</label>
+   <select id="report-category"><option value="harassment">Harassment</option><option value="sexual_content">Inappropriate sexual content</option><option value="spam">Spam</option><option value="safety">Personal safety</option><option value="other">Other</option></select>
+   <label for="report-details">Describe the issue (10–1000 characters)</label>
+   <textarea id="report-details" rows="4" maxlength="1000" minlength="10" required></textarea>
+   <button type="submit" class="danger">Send report and leave call</button>
+  </form>
+ </section>
+ <div id="notice" class="notice" role="status" aria-live="polite"></div>
+ <section class="help">
+  <h2>Before you connect</h2>
+  <div class="help-grid">
+   <p><strong>Be intentional.</strong> Share your invitation only with the person you want to meet. The host must approve the guest.</p>
+   <p><strong>Give permission.</strong> Your browser asks before using your camera and microphone. Video requires HTTPS on the live website.</p>
+   <p><strong>Stay in control.</strong> End, block, or report a date without needing the other person's permission.</p>
+  </div>
+ </section>
+</main>
+<footer>© AfterGlowAve · Adults 18+ · <a href="/account.html">My Account</a> · <a href="/play/">Back to the Ave</a></footer>
+</body>
+</html>
