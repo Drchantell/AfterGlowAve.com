@@ -1,6 +1,9 @@
 # AGA Submission and Release Checklist — November 2026
 
-## Verified
+## Verified in GitHub source (not store approval)
+- [x] Website uses AGA logo and app-icon links across eight main pages
+- [x] Native iOS source now includes AGA brand, “Meet Me on the Ave”, and “Created by Cha’Rue LLC”
+- [x] Prepared draft Apple/Google agreement handoff and honest coming-soon marketing copy
 - [x] GitHub repository has native SwiftUI iOS prototype
 - [x] GitHub simulator compilation completed successfully
 - [x] Browser UI tests passed for separate web prototype
@@ -36,6 +39,19 @@
 - [ ] Offer deletion in the app and through a public web page for account-based app
 - [ ] Complete closed testing with 12 continuously opted-in testers for 14 days if the account falls under Google's new personal-account policy
 - [ ] Pass production access application and submit an approved AAB
+
+## Apple and Google developer agreements — legal sign-off required
+
+- [x] Prepared company/project submission field packet in [APPLE_GOOGLE_AGREEMENTS_PREP.md](APPLE_GOOGLE_AGREEMENTS_PREP.md)
+- [x] Updated [Apple listing draft](APP_STORE_LISTING_DRAFT.md) with Cha’Rue LLC and corrected tagline
+- [x] Created [Google Play listing draft](GOOGLE_PLAY_LISTING_DRAFT.md) (not eligible for submission without Android build)
+- [x] Created [coming-soon advertising kit](ADVERTISING_KIT.md) (no false App Store/Google Play availability claims)
+- [ ] Confirm official legal name and entity standing for Cha’Rue LLC, D-U-N-S where required, and authorized platform account holder
+- [ ] Apple Account Holder accepts current Developer Program / Paid Apps Agreements in App Store Connect; provides tax/banking information
+- [ ] Google Play account holder accepts Developer Distribution Agreement and completes identity and payments profile verification
+- [ ] Confirm privacy policy URL, app support contact, deletion request page, legal notice and rights to all app content
+- [ ] Create real native signed releases and finish required app store testing, safety and billing compliance
+- [ ] Receive approval before displaying official download badges or promising public availability
 
 ## Submission order
 1. Verify Apple membership and TestFlight setup.
