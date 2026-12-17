@@ -1,6 +1,15 @@
 # AfterGlowAve
 
+**Meet Me on the Ave** · **Created by Cha’Rue LLC**
+
 Author: Dr. Chantell McDowell
+
+## Branding and app-store preparation — December 17, 2026
+
+- The existing AGA logo is displayed in the website headers with a consistent favicon/mobile icon, and the native SwiftUI preview now uses the same AGA mark and tagline across its screens.
+- **Apple/Google agreements are NOT signed or accepted.** The authorized account holder must accept current legal terms and complete verified account/tax/banking information through the authenticated developer portals.
+- [Apple + Google agreement preparation packet](submission/APPLE_GOOGLE_AGREEMENTS_PREP.md) · [Apple listing draft](submission/APP_STORE_LISTING_DRAFT.md) · [Google listing draft](submission/GOOGLE_PLAY_LISTING_DRAFT.md) · [Coming-soon advertising kit](submission/ADVERTISING_KIT.md).
+- The current native iOS app is an iPhone/iPad **prototype**, and there is **no Android .aab** in this repo. Public store distribution and live subscription features remain subject to official reviews and implementation.
 
 ## Current features
 
