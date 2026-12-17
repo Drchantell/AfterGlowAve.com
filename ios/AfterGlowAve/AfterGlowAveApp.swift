@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct AfterGlowAveApp: App {
@@ -15,6 +16,37 @@ private enum Palette {
     static let panel = Color(red: 0.17, green: 0.09, blue: 0.24)
     static let pink = Color(red: 0.98, green: 0.26, blue: 0.69)
     static let aqua = Color(red: 0.40, green: 0.94, blue: 0.88)
+}
+
+private struct AGABrand: View {
+    var compact: Bool = false
+    var body: some View {
+        VStack(spacing: compact ? 1 : 8) {
+            HStack(spacing: compact ? 6 : 12) {
+                if let icon = UIImage(named: "aga-icon") {
+                    Image(uiImage: icon)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: compact ? 34 : 92, height: compact ? 34 : 92)
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: "sparkles.tv")
+                        .font(.system(size: compact ? 25 : 60))
+                        .foregroundStyle(Palette.aqua)
+                        .accessibilityHidden(true)
+                }
+                Text("AfterGlowAve")
+                    .font(.system(size: compact ? 16 : 29, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                    .minimumScaleFactor(0.8)
+                    .lineLimit(1)
+            }
+            Text("Meet Me on the Ave")
+                .font(.system(size: compact ? 10 : 18, weight: .semibold, design: .rounded))
+                .foregroundStyle(Palette.aqua)
+        }
+        .accessibilityElement(children: .combine)
+    }
 }
 
 private struct City: Identifiable, Hashable {
@@ -68,13 +100,7 @@ struct AvenueHome: View {
                 }
             } else {
                 VStack(spacing: 22) {
-                    Image(systemName: "sparkles.tv")
-                        .font(.system(size: 64))
-                        .foregroundStyle(Palette.aqua)
-                    Text("AfterGlowAve")
-                        .font(.largeTitle.bold())
-                    Text("Meet me on the Avenue")
-                        .font(.title3)
+                    AGABrand()
                     Text("A social discovery and game-night preview for adults 18 and older.")
                         .multilineTextAlignment(.center)
                     Toggle("I confirm I am at least 18 years old", isOn: $ageConfirmed)
@@ -87,6 +113,9 @@ struct AvenueHome: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
+                    Text("Created by Cha’Rue LLC")
+                        .font(.caption)
+                        .foregroundStyle(Palette.aqua)
                 }
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -169,6 +198,7 @@ private struct ExploreView: View {
             .scrollContentBackground(.hidden)
             .background(Palette.background)
             .navigationTitle("Cities")
+            .toolbar { ToolbarItem(placement: .principal) { AGABrand(compact: true) } }
         }
     }
 }
@@ -201,6 +231,7 @@ private struct FavoritesView: View {
             .scrollContentBackground(.hidden)
             .background(Palette.background)
             .navigationTitle("Saved Cities")
+            .toolbar { ToolbarItem(placement: .principal) { AGABrand(compact: true) } }
         }
     }
 }
@@ -286,6 +317,7 @@ private struct GamesView: View {
             }
             .background(Palette.panel)
             .navigationTitle("Arcade")
+            .toolbar { ToolbarItem(placement: .principal) { AGABrand(compact: true) } }
         }
     }
     private func dieFace(_ number: Int) -> String {
@@ -299,8 +331,10 @@ private struct AboutView: View {
         NavigationStack {
             Form {
                 Section("AfterGlowAve") {
-                    Text("Meet me on the Avenue")
-                        .font(.headline)
+                    AGABrand(compact: false)
+                    Text("Created by Cha’Rue LLC")
+                        .font(.subheadline)
+                        .foregroundStyle(Palette.aqua)
                     Text("Virtual nightlife, games and global city discovery, designed for adults.")
                 }
                 Section("Membership") {
@@ -314,6 +348,7 @@ private struct AboutView: View {
                 }
             }
             .navigationTitle("About AGA")
+            .toolbar { ToolbarItem(placement: .principal) { AGABrand(compact: true) } }
         }
     }
 }
