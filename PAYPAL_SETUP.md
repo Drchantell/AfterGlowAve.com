@@ -11,13 +11,13 @@
 | Plus Annual | $59.99/year | PAYPAL_PLUS_YEARLY_PLAN_ID |
 | VIP Monthly | $44.99/month | PAYPAL_VIP_MONTHLY_PLAN_ID |
 
-Only the server-backed saved-outfit allowance is currently implemented: Free 1, Plus 10, VIP all available outfits (currently 14). Real paid video, mutual contact exchange, and multiplayer rooms are not yet implemented and must not be advertised as active benefits.
+Server-backed saved-outfit allowances are implemented: Free 1, Plus 10, VIP all available outfits (currently 14). Two-person WebRTC video code exists and passed simulated-browser tests, but production calls are **not** verified or activated without TURN, real mobile/network tests, moderation, and eligible paid subscriptions. Mutual contact exchange and shared multiplayer are not yet implemented. **Do not advertise these missing or unverified features as active paid benefits.**
 
 ## Business setup
 
 1. In your PayPal Business account, create an AfterGlowAve Memberships product and three ACTIVE recurring billing plans at the prices above (USD, monthly/yearly as appropriate, no trial, no setup fee or additional percentage tax adjustment).
 2. Use the PayPal Developer Dashboard to create a REST app and obtain **sandbox** Client ID and Client Secret first.
-3. Register a webhook for the same REST app to https://afterglowave.com/api/billing/webhook, **only once the GoDaddy domain and HTTPS are working**. Subscribe to subscription activation, cancellation, suspension, expiration, payment failures, payment sale completed and refunded events. Keep the resulting webhook ID.
+3. Register a webhook for the same REST app to https://afterglowave.com/api/billing/webhook, **only once the GoDaddy domain and HTTPS are working**. Include subscription activated/cancelled/suspended/expired/payment failed and PAYMENT.SALE.COMPLETED, PAYMENT.SALE.REFUNDED and PAYMENT.SALE.REVERSED. Keep the webhook ID. It must correspond to the same live API application and intended domain.
 4. Store the following in GoDaddy Node.js **environment variables**, never in GitHub or browser code:
 
     PAYPAL_MODE=sandbox
@@ -31,6 +31,28 @@ Only the server-backed saved-outfit allowance is currently implemented: Free 1, 
     ENABLE_PAYPAL_SUBSCRIPTIONS=true
 
 These settings enable **sandbox** approval flows on a nonproduction staging app; sandbox money is fake. If GoDaddy forces NODE_ENV=production even for a restricted private preview, sandbox checkout stays disabled unless you set ALLOW_SANDBOX_CHECKOUT_ON_PRODUCTION=true **only on that access-restricted preview**, never on the public site. For live production after completion and approval, replace with live credentials/plan/webhook IDs, set PAYPAL_MODE=live and APPROVE_LIVE_BILLING=true. Production Node requires NODE_ENV=production, private durable database and HTTPS. Sandbox payment records are isolated and cannot grant privileges after switching to live mode.
+
+## Confirm LIVE activation readiness without charging anyone
+
+Once all production site, safety and PayPal prerequisites are satisfied, set the live environment variables **privately in GoDaddy** (not GitHub or ChatGPT):
+
+```text
+NODE_ENV=production
+PAYPAL_MODE=live
+PAYPAL_CLIENT_ID=(live REST app client ID)
+PAYPAL_CLIENT_SECRET=(live REST app secret)
+PAYPAL_WEBHOOK_ID=(live webhook ID)
+PAYPAL_PLUS_MONTHLY_PLAN_ID=(live $5.99/month plan)
+PAYPAL_PLUS_YEARLY_PLAN_ID=(live $59.99/year plan)
+PAYPAL_VIP_MONTHLY_PLAN_ID=(live $44.99/month plan)
+PUBLIC_ORIGIN=https://afterglowave.com
+ENABLE_PAYPAL_SUBSCRIPTIONS=true
+APPROVE_LIVE_BILLING=true
+```
+
+Run `npm run check:paypal-live` in the **GoDaddy Node.js app environment**. This calls PayPal read-only to confirm credentials, each active plan's billing period/price, and the webhook URL and required events. It prints no credentials, creates no subscriptions, and charges nobody. Exit code 0 means the merchant configuration passed the checks; a failure means checkout should remain disabled. In live mode, the server also checks these conditions before creating any customer checkout.
+
+**Only after** this check and an approved live test purchase/renewal/cancellation/refund review should public charging be opened. Never run an actual customer transaction using unverified business credentials or an untested deployment. The live toggles above are not an instruction to turn them on prematurely; they're the final, gated settings for a verified release.
 
 ## Required sandbox tests
 
