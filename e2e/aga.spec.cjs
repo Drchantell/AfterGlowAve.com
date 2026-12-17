@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 
 test('homepage navigation and calls to action open working destinations', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Meet Me on the Avenue' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Meet Me on the Ave' })).toBeVisible();
   await page.getByRole('link', { name: 'Explore Cities' }).click();
   await expect(page).toHaveURL(/cities\.html/);
   await page.getByRole('link', { name: /AfterGlowAve Home/ }).click();
@@ -276,4 +276,18 @@ test('video date requires login and does not expose camera controls to anonymous
  await expect(page.locator('#create-invite')).toBeDisabled();
  await expect(page.locator('#join-invite')).toBeDisabled();
  await expect(page.locator('#local-video')).toHaveJSProperty('srcObject',null);
+});
+
+test('AGA logo, Cha’Rue attribution and app icons load throughout the web app',async({page})=>{
+  const pages=['/','/cities.html','/arcade.html','/account.html','/rooms.html','/video.html','/play/index.html','/play/arcade.html'];
+  for(const route of pages){
+    await page.goto(route);
+    const brand=page.locator('header img[src*="aga-neon.webp"]').first();
+    await expect(brand).toBeVisible();
+    await expect.poll(()=>brand.evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
+    await expect(page.locator('head link[rel="icon"]')).toHaveAttribute('href',/aga-icon\.png/);
+    await expect(page.locator('footer')).toContainText('Created by Cha’Rue LLC');
+  }
+  await page.goto('/');
+  await expect(page.getByRole('heading',{name:'Meet Me on the Ave'})).toBeVisible();
 });
