@@ -155,6 +155,10 @@ function createBilling({db,member,parse,reply,error}) {
     }
     if(route==='/api/billing/checkout'&&method==='POST'){
       if(!ready)return error(res,503,'Checkout is not configured. No payment has been taken.');
+      if(mode==='live'){
+        const check=await verifyConfiguration();
+        if(!check.ok)return error(res,503,'PayPal Business plans or webhook have not passed live verification. No payment has been taken.');
+      }
       const args=await parse(req),key=args.planKey;
       if(!Object.hasOwn(CATALOG,key))return error(res,400,'Choose an eligible paid plan');
       if(tierOf(user.id)!=='free')return error(res,409,'Already subscribed. Manage your current subscription.');
