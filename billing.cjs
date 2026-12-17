@@ -125,6 +125,20 @@ function createBilling({db,member,parse,reply,error}) {
       .run(status,Date.now(),hasPayment?remote.billing_info.last_payment.time:null,row.paypal_id);
     return status;
   }
+  async function verifyConfiguration(){
+    // Read-only preflight. No subscription is created and no customer is charged.
+    if(!ready)return {ok:false,mode,missing,reason:'Live payment gateway is not enabled on this host.'};
+    try{
+      await auth();
+      for(const key of Object.keys(CATALOG))await validatePlan(key);
+      const configuredWebhook=await call('/v1/notifications/webhooks/'+encodeURIComponent(webhookId));
+      if(configuredWebhook.url!==origin+'/api/billing/webhook')throw Error('PayPal webhook URL does not match the public HTTPS domain');
+      const events=new Set((configuredWebhook.event_types||[]).map(x=>x.name));
+      if(!['BILLING.SUBSCRIPTION.ACTIVATED','BILLING.SUBSCRIPTION.CANCELLED','BILLING.SUBSCRIPTION.SUSPENDED','BILLING.SUBSCRIPTION.PAYMENT.FAILED','PAYMENT.SALE.COMPLETED','PAYMENT.SALE.REFUNDED','PAYMENT.SALE.REVERSED'].every(x=>events.has(x)||events.has('*')))
+        throw Error('PayPal webhook is missing required payment and subscription events');
+      return {ok:true,mode,validatedPlans:Object.keys(CATALOG).length,webhookVerified:true};
+    }catch(e){return {ok:false,mode,reason:e.message||'PayPal configuration validation failed'};}
+  }
   function limitedLooks(userId){return db.prepare('SELECT look FROM member_looks WHERE member_id=? ORDER BY look').all(userId).map(v=>v.look);}
   async function handle(req,res,url){
     const route=url.pathname,method=req.method;
@@ -180,13 +194,16 @@ function createBilling({db,member,parse,reply,error}) {
       db.prepare("UPDATE subscriptions SET status='CANCELLED',last_checked=? WHERE paypal_id=?").run(Date.now(),row.paypal_id);
       return reply(res,200,snapshot(user.id));
     }
-    if(route==='/api/looks'&&method==='GET')
-      return reply(res,200,{looks:limitedLooks(user.id),tier:tierOf(user.id),limit:LOOK_CAP[tierOf(user.id)]===99999?null:LOOK_CAP[tierOf(user.id)]});
+    if(route==='/api/looks'&&method==='GET'){
+      const trustedTier=await verifiedVideoTier(user.id);
+      return reply(res,200,{looks:limitedLooks(user.id),tier:trustedTier,limit:LOOK_CAP[trustedTier]===99999?null:LOOK_CAP[trustedTier]});
+    }
     if(route==='/api/looks'&&method==='POST'){
       const body=await parse(req),index=body.look;
       if(!Number.isInteger(index)||index<0||index>13)return error(res,400,'Choose a valid outfit');
       const existing=limitedLooks(user.id);
-      if(!existing.includes(index)&&existing.length>=LOOK_CAP[tierOf(user.id)])return error(res,403,'Your membership saved-outfit limit has been reached');
+      const trustedTier=await verifiedVideoTier(user.id);
+      if(!existing.includes(index)&&existing.length>=LOOK_CAP[trustedTier])return error(res,403,'Your membership saved-outfit limit has been reached');
       db.prepare('INSERT OR IGNORE INTO member_looks(member_id,look) VALUES(?,?)').run(user.id,index);
       return reply(res,200,{looks:limitedLooks(user.id)});
     }
@@ -216,8 +233,11 @@ function createBilling({db,member,parse,reply,error}) {
     if(checkedId(reference)){
       const row=db.prepare('SELECT * FROM subscriptions WHERE paypal_id=? AND mode=?').get(reference,mode);
       if(row){
-        if(event==='PAYMENT.SALE.REFUNDED'){
+        if(event==='PAYMENT.SALE.REFUNDED'||event==='PAYMENT.SALE.REVERSED'){
           db.prepare("UPDATE subscriptions SET status='REFUNDED',last_checked=? WHERE paypal_id=?").run(Date.now(),reference);
+        }else if(event==='BILLING.SUBSCRIPTION.PAYMENT.FAILED'){
+          // Do not preserve paid privileges while a renewal has failed.
+          db.prepare("UPDATE subscriptions SET status='PAYMENT_FAILED',last_checked=? WHERE paypal_id=?").run(Date.now(),reference);
         }else{
           await reconcile(row);
         }
@@ -226,6 +246,6 @@ function createBilling({db,member,parse,reply,error}) {
     db.prepare('INSERT OR IGNORE INTO billing_events(event_id,received_at) VALUES(?,?)').run(body.id,Date.now());
     return reply(res,200,{ok:true});
   }
-  return {handle,publicConfig,snapshot,tierOf,verifiedVideoTier,ready};
+  return {handle,publicConfig,snapshot,tierOf,verifiedVideoTier,verifyConfiguration,ready};
 }
 module.exports={createBilling,CATALOG,LOOK_CAP};
