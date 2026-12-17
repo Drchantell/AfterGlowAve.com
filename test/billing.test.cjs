@@ -36,6 +36,10 @@ test('PayPal sandbox checkout never grants access until a verified paid subscrip
       return ok({id:nextId,status:remoteStatus,plan_id:'P-PLUSMONTH',custom_id:'aga-member-1',billing_info:paid?{last_payment:{amount:{currency_code:'USD',value:'5.99'},time:'2026-11-29T12:00:00Z'}}:{}});
     if(url.pathname.endsWith('/cancel')&&method==='POST'){cancelled=true;return new Response(null,{status:204});}
     if(url.pathname==='/v1/notifications/verify-webhook-signature')return ok({verification_status:verification});
+    if(url.pathname==='/v1/notifications/webhooks/WH-MOCK')return ok({url:'https://example.test/api/billing/webhook',event_types:[
+      'BILLING.SUBSCRIPTION.ACTIVATED','BILLING.SUBSCRIPTION.CANCELLED','BILLING.SUBSCRIPTION.SUSPENDED',
+      'BILLING.SUBSCRIPTION.PAYMENT.FAILED','PAYMENT.SALE.COMPLETED','PAYMENT.SALE.REFUNDED','PAYMENT.SALE.REVERSED'
+    ].map(name=>({name}))});
     return ok({error:'unexpected API call '+method+' '+url.pathname},404);
   };
   const db=new DatabaseSync(':memory:');
@@ -47,6 +51,7 @@ test('PayPal sandbox checkout never grants access until a verified paid subscrip
   try {
     const billing=createBilling({db,member,parse,reply,error});
     assert.equal(billing.ready,true);
+    assert.equal((await billing.verifyConfiguration()).ok,true);
     assert.equal(billing.publicConfig().plans.vip_monthly.amount,'44.99');
     const call=(route,method='GET',data={},user=1,headers={})=>billing.handle({method,data,user,headers},null,new URL('https://example.test'+route));
     assert.equal((await call('/api/billing/checkout','POST',{planKey:'not-a-plan'})).status,400);
@@ -66,6 +71,14 @@ test('PayPal sandbox checkout never grants access until a verified paid subscrip
     for(let i=0;i<10;i++)assert.equal((await call('/api/looks','POST',{look:i})).status,200);
     assert.equal((await call('/api/looks','POST',{look:10})).status,403);
     const badHeaders={'paypal-auth-algo':'SHA256withRSA','paypal-cert-url':'https://api-m.sandbox.paypal.com/test','paypal-transmission-id':'ABC123','paypal-transmission-sig':'FAKE','paypal-transmission-time':'2026-11-29T12:00:00Z'};
+    const failed={id:'WH-FAIL-0002',event_type:'BILLING.SUBSCRIPTION.PAYMENT.FAILED',resource:{id:nextId}};
+    verification='SUCCESS';
+    assert.equal((await call('/api/billing/webhook','POST',failed,0,badHeaders)).status,200);
+    assert.equal((await call('/api/billing/me')).data.tier,'free');
+    const resumed={id:'WH-PAID-0003',event_type:'PAYMENT.SALE.COMPLETED',resource:{billing_agreement_id:nextId}};
+    assert.equal((await call('/api/billing/webhook','POST',resumed,0,badHeaders)).status,200);
+    assert.equal((await call('/api/billing/me')).data.tier,'plus');
+    verification='FAILURE';
     const event={id:'WH-FAKE-0001',event_type:'BILLING.SUBSCRIPTION.CANCELLED',resource:{id:nextId}};
     assert.equal((await call('/api/billing/webhook','POST',event,0,badHeaders)).status,403);
     assert.equal((await call('/api/billing/me')).data.tier,'plus');
@@ -73,6 +86,9 @@ test('PayPal sandbox checkout never grants access until a verified paid subscrip
     assert.equal((await call('/api/billing/webhook','POST',event,0,badHeaders)).status,200);
     assert.equal((await call('/api/billing/me')).data.tier,'free');
     assert.equal((await call('/api/billing/webhook','POST',event,0,badHeaders)).data.duplicate,true);
+    const reversed={id:'WH-REVERSED-0004',event_type:'PAYMENT.SALE.REVERSED',resource:{billing_agreement_id:nextId}};
+    assert.equal((await call('/api/billing/webhook','POST',reversed,0,badHeaders)).status,200);
+    assert.equal(db.prepare('SELECT status FROM subscriptions WHERE paypal_id=?').get(nextId).status,'REFUNDED');
     // Provider cancellation (after webhook) is already reflected. Do not call PayPal again.
     assert.equal(cancelled,false);
   }finally {
