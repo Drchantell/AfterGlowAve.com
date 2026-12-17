@@ -268,7 +268,7 @@ function homeView() {
       <div class="hero-copy">
         <img class="hero-logo" src="assets/aga-neon.webp" width="680" height="375" alt="AfterGlowAve AGA neon logo">
         <p class="eyebrow hero-kicker">${icon("sparkle")} THE VIDEO-FIRST DATING CLUB</p>
-        <h1 id="home-heading" tabindex="-1">Meet me on <em>the Ave.</em></h1>
+        <h1 id="home-heading" tabindex="-1">Meet Me on <em>the Ave</em></h1>
         <p>Pick a city. Meet face to face. Plan a rooftop night, trade icebreakers, and try the video lounge.</p>
         <div class="actions">${link("Explore the cities", "#explore")}${link("Play together", "#club", "ghost", "game")}
           ${button("Turn on the DJ", "soundtrack", "primary", "music", 'data-track-city="ave-mix" data-hero-dj')}
