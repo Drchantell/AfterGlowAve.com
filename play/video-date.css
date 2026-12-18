@@ -80,3 +80,16 @@ footer{border-top:1px solid #62477d;margin:auto;padding:28px 5vw 52px;text-align
 @media(max-width:800px){.video-grid,.invitation-grid,.help-grid{grid-template-columns:1fr}.video-grid{gap:12px}.self-frame{width:min(100%,480px)}.video-frame{aspect-ratio:16/10}#call-arcade{height:480px}}
 @media(max-width:550px){.site-header{justify-content:center}.site-header nav{justify-content:center}.site-header nav a{padding:8px 10px}.call-actions button{width:100%}.video-frame{border-width:3px;border-radius:13px}.panel{padding:20px}.hero h1{font-size:clamp(2.4rem,10vw,4rem)}#call-arcade{height:430px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.call-panel:has(#game-during-call:not([hidden])) .video-grid{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:1fr 1fr;background:#110b1f}
+.call-panel:has(#game-during-call:not([hidden])) .video-frame{height:clamp(90px,20vh,210px);min-height:0;width:100%;aspect-ratio:auto;position:relative;inset:auto}
+#game-during-call #call-arcade{height:70vh}
+#together{background:linear-gradient(125deg,#231537,#0c2d38);border:1px solid #8969ab;border-radius:20px;padding:14px;margin:12px 0;overflow-wrap:anywhere}
+#together select,#together button{max-width:100%;margin:4px;min-height:44px}
+#together select{border-radius:9px;background:#251334;color:white;padding:9px;border:1px solid #a68ac3}
+#scene{border-left:4px solid var(--tone);padding:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--tone) 18%,transparent),#100c20);border-radius:12px}
+#scene h3{color:var(--tone)}
+#together summary{cursor:pointer;padding:12px;color:#7df4df}
+#reaction{display:inline-block;font-size:1.1rem}
+.call-panel:has(#together:not([hidden])) .video-grid{position:sticky;top:0;z-index:3;background:#130d24}
+@media(max-width:700px){.call-panel:has(#together:not([hidden])) .video-grid{display:grid;grid-template-columns:1fr 1fr}.call-panel:has(#together:not([hidden])) .video-frame{height:18vh;min-height:0;position:relative;inset:auto;width:100%;aspect-ratio:auto}}

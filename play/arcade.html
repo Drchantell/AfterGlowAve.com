@@ -32,11 +32,24 @@
       <p class="arcade-eyebrow"><span class="online-dot" aria-hidden="true"></span> THE AVE IS OPEN · 8 PLAYABLE GAMES</p>
       <h1 id="arcade-title">GAME <em>NIGHT.</em><span>ALL NIGHT.</span></h1>
       <p>Pull up a chair, choose your cabinet, and play. Cards hit the table. Chess pieces move. Dice roll. The maze is waiting.</p>
-      <p class="arcade-disclaimer">Local interactive games on this device · Live online multiplayer is not active yet.</p>
+      <p class="arcade-disclaimer">Play locally or sign in for a private two-player table.</p>
     </div>
     <div class="arcade-neon-sign" aria-hidden="true">
       <span class="arcade-tube">AGA</span><span class="arcade-circle"></span><span class="arcade-sign-caption">PRESS PLAY</span>
     </div>
+  </section>
+  <section class="pairs" aria-label="Private matches">
+   <div id="lobby">
+    <strong>Private table</strong>
+    <select aria-label="Game" id="duel"><option value="3">Chess</option><option value="1">Tunk</option><option value="2">Backgammon</option></select>
+    <button id="host">Start table</button>
+    <input id="pin" aria-label="Private code" placeholder="Paste private code" maxlength="24">
+    <button id="join">Join</button>
+   </div>
+   <output id="match-status"></output>
+   <button id="again" hidden>Request rematch</button>
+   <button id="leave" hidden>End table</button>
+   <button id="daily">Today's challenge</button>
   </section>
   <section class="arcade-floor" aria-labelledby="game-select-title">
     <div class="arcade-section-heading">
@@ -54,7 +67,7 @@
     </div>
     <div class="machine-controls"><span aria-hidden="true" class="joystick-icon">✣</span><span>TOUCH · CLICK · USE KEYBOARD WHERE AVAILABLE</span><span aria-hidden="true" class="cabinet-light">● ● ●</span></div>
   </section>
-  <p class="arcade-footer-note">Play for fun. No purchases, wagers, or cash prizes. For real member-to-member matches, new safety and multiplayer services are still being built.</p>
+  <p class="arcade-footer-note">Play for fun. No purchases, wagers, or cash prizes. Share table codes only with someone you trust.</p>
 </main>
 <footer class="arcade-footer"><small>Meet Me on the Ave · © 2026 AfterGlowAve.com · Created by Cha’Rue LLC · All rights reserved</small><a href="../account.html#register">Create your AGA account</a></footer>
 <script src="lounge-puzzles.js"></script>

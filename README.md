@@ -13,6 +13,8 @@ Author: Dr. Chantell McDowell
 
 ## Current features
 
+[Private date and staging guide](DATE_NIGHT.md) · The full arcade at /play/arcade.html includes shared Chess, Backgammon and Tunk for two members. Approved video dates support shared city suggestions and reactions. The virtual gift bar is disabled by default.
+
 This repository contains a responsive landing page, a searchable alphabetical sample city directory, an authenticated capacity-balanced room seat preview, an arcade with local tic-tac-toe and dice, and a **Node.js + SQLite account API**. Registration, sign-in, sign-out, saved favorite cities, and safety-report submission are implemented in source code.
 
 Private 1:1 WebRTC member video-date **code is implemented** (invitation, mutual approval, camera/microphone controls, peer signaling, end call, report and block), but **production calls are not enabled or verified**. A verified Plus/VIP subscription, TURN relay, HTTPS, and real-device safety testing are required before public calling. See [VIDEO_DATE_SETUP.md](VIDEO_DATE_SETUP.md). Live multiplayer rooms, email verification, password recovery, moderation dashboard, and public app-store builds **are not implemented**. PayPal subscription **integration code** (checkout, provider verification, webhook validation, cancellation and outfit entitlements) has been added, but **live charging remains disabled until the merchant completes configuration, production safety requirements, and approval**. See [PAYPAL_SETUP.md](PAYPAL_SETUP.md). Do not sell unavailable video or contact-exchange features.

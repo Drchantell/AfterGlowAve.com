@@ -98,3 +98,23 @@ body.arcade-body{margin:0;min-width:0;overflow-x:hidden;color:var(--arc-white);b
 @media(max-width:620px){.arcade-header,.arcade-account-nav{justify-content:center}.arcade-logo{flex-wrap:wrap;justify-content:center}.arcade-hero{grid-template-columns:1fr;min-height:0}.arcade-neon-sign{min-height:140px}.arcade-neon-sign:before{width:125px;border-width:5px}.arcade-tube{font-size:4rem}.arcade-body .arcade-hero h1{font-size:clamp(3rem,12vw,4.8rem)}.arcade-body .cabinet-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.arcade-body .cabinet{min-height:155px;padding:12px}.cabinet .cab-art{top:5px;right:7px;font-size:2.7rem}.cabinet .cab-label{font-size:.95rem}.arcade-body .game-table{padding:14px;box-shadow:inset 0 0 15px #031c13}.arcade-body .game-table .board{border-width:5px;width:100%}.arcade-body .game-table .board button{font-size:clamp(1.1rem,7vw,2.7rem)}.arcade-body .game-table .backgammon-board{padding:3px;border-width:3px}.arcade-body .game-table .backgammon-point{min-height:60px}.arcade-body .game-table .backgammon-point .checker{width:14px;height:14px;font-size:9px}.machine-top{letter-spacing:.06em}.machine-signal{display:none}}
 @media(max-width:380px){.arcade-body .cabinet-grid{grid-template-columns:1fr}.arcade-body .cabinet{min-height:130px}.arcade-body .game-table button{min-height:42px;padding:6px}}
 @media(prefers-reduced-motion:reduce){.arcade-body *,.arcade-body *:before,.arcade-body *:after{animation:none!important;transition:none!important}}
+
+.pairs{background:linear-gradient(118deg,#22143e,#0e2537);padding:16px;border-radius:18px;border:1px solid #61ebdf;color:#e9ffff;overflow-wrap:anywhere;margin:1rem auto}
+.pairs :is(button,input,select){background:#211739;color:white;border:1px solid #957bb4;min-height:44px;max-width:100%;font:inherit;border-radius:12px;padding:8px 12px;margin:4px;cursor:pointer}
+.pairs button:hover,.pairs #host,.pairs #again{background:#83f7df;color:#100a23}
+.pairs output{user-select:all;display:block;padding:6px;font-weight:700}
+.pairs [hidden],.arcade-machine[hidden],.paired .arcade-floor,.in-date :is(header,.arcade-hero,.arcade-floor,footer,.machine-top,.machine-controls,.machine-screen-top),.paired .machine-screen-top{display:none!important}
+.in-date main.arc,.in-date .arcade-machine,.in-date .machine-screen,.in-date .game-table{padding:5px!important;margin:0 auto!important;width:100%!important;min-width:0}
+.in-date .pairs{margin:0;padding:7px}
+.in-date .game-table h2{font-size:1.2rem}
+.in-date .game-table p{margin:4px;font-size:.9rem}
+.arcade-body .game-table .board button.recent{outline:2px solid #26fae1;outline-offset:-3px}
+@media(prefers-reduced-motion:no-preference){.card-face{animation:deal .18s ease-out}@keyframes deal{from{transform:translateY(-7px) rotate(-3deg)}}}
+.arcade-body .game-table .backgammon-board .backgammon-point{clip-path:none;background:transparent;position:relative;isolation:isolate;color:#fff;height:clamp(100px,15vw,170px)}
+.backgammon-point::before{content:"";position:absolute;inset:0;z-index:-1;background:#842f26;clip-path:polygon(0 0,100% 0,50% 100%)}
+.backgammon-point:nth-child(even)::before{background:#362039}
+.backgammon-point:nth-child(n+13){flex-direction:column-reverse!important}
+.backgammon-point:nth-child(n+13)::before{transform:rotate(180deg)}
+.arcade-body .game-table .backgammon-point .checker{flex-shrink:0;width:clamp(12px,2.6vw,32px);height:clamp(12px,2.6vw,32px);color:#271509}
+.pips{font-size:2.4rem;color:#9afced}
+.arcade-body .game-table .board button{padding:0}

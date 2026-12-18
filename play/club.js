@@ -179,7 +179,7 @@ function closet() {
 }
 const drinks=["Blackberry fizz","Ginger lime spritz","Sparkling water"];
 function bar(cityId,city) {
-  return `<article class="play-stage bar-room"><p class="eyebrow">${city.name} · ZERO-PROOF MENU</p><h2>The Violet Hour</h2><p>Pick a virtual drink for your table.</p><div class="actions">${drinks.map((d,i)=>selectButton(d,"pour",i,pours[cityId]===i)).join("")}</div><p role="status">${drinks[pours[cityId]]?"On your table: "+drinks[pours[cityId]]+".":"Your table is open."}</p>${door("Head to open mic","#club/"+cityId+"/5")}</article>`;
+  return `<article class="play-stage bar-room"><p class="eyebrow">${city.name} · ZERO-PROOF MENU</p><h2>The Violet Hour</h2><p>Pick a free virtual drink for your table. <a href="../video.html">Go on a private date to explore the gift menu →</a></p><div class="actions">${drinks.map((d,i)=>selectButton(d,"pour",i,pours[cityId]===i)).join("")}</div><p role="status">${drinks[pours[cityId]]?"On your table: "+drinks[pours[cityId]]+".":"Your table is open."}</p>${door("Head to open mic","#club/"+cityId+"/5")}</article>`;
 }
 function mic() {
   const act=acts[micMode];

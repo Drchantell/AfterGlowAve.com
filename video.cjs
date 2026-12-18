@@ -16,7 +16,7 @@ const cleanCode=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{16,32}$/.test(v);
 const cleanId=v=>typeof v==='string'&&/^[a-f0-9]{32}$/.test(v);
 const h=v=>crypto.createHash('sha256').update(v).digest('hex');
 
-function createVideoService({db,member,parse,reply,error,tierOf,verifiedVideoTier}){
+function createVideoService({db,member,parse,reply,error,tierOf,verifiedVideoTier,gifts}){
  db.exec("CREATE TABLE IF NOT EXISTS video_calls(id TEXT PRIMARY KEY, code_hash TEXT NOT NULL UNIQUE, host_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, guest_id INTEGER REFERENCES members(id) ON DELETE SET NULL, status TEXT NOT NULL, host_ready INTEGER NOT NULL DEFAULT 0, guest_ready INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, host_seen INTEGER NOT NULL, guest_seen INTEGER NOT NULL DEFAULT 0)");
  db.exec("CREATE INDEX IF NOT EXISTS video_host_idx ON video_calls(host_id,status)");
  db.exec("CREATE INDEX IF NOT EXISTS video_guest_idx ON video_calls(guest_id,status)");
@@ -25,6 +25,7 @@ function createVideoService({db,member,parse,reply,error,tierOf,verifiedVideoTie
  const eventBuffer=new Map(); // call ID -> recent ephemeral SDP/ICE, gone on restart/expiration
  let nextSignal=0;
 
+ const dates=require('./date.cjs')(db,gifts);
  const pilot=process.env.NODE_ENV!=='production'&&process.env.AGA_VIDEO_PILOT==='true';
  const turnUrls=(process.env.VIDEO_TURN_URLS||'').split(',').map(x=>x.trim()).filter(x=>/^turns?:/.test(x)).slice(0,4);
  const turnSecret=process.env.VIDEO_TURN_SHARED_SECRET||'';
@@ -57,6 +58,7 @@ function createVideoService({db,member,parse,reply,error,tierOf,verifiedVideoTie
    const myRole=role(row,userId),peerId=myRole==='host'?row.guest_id:row.host_id;
    const peer=peerId?db.prepare('SELECT display_name FROM members WHERE id=?').get(peerId):null;
    return {
+     date:row.status==="approved"?dates.view(row,myRole):null,
      callId:row.id,status:row.status,role:myRole,
      peerName:peer?.display_name||null,
      myReady:Boolean(myRole==='host'?row.host_ready:row.guest_ready),
@@ -167,6 +169,13 @@ function createVideoService({db,member,parse,reply,error,tierOf,verifiedVideoTie
        db.prepare('UPDATE video_calls SET '+(myRole==='host'?'host_seen':'guest_seen')+'=? WHERE id=?').run(now,row.id);
      }
      return reply(res,200,summary(load(row.id,user.id),user.id));
+   }
+   if(route==='/api/video/date'&&method==='POST'){
+     if(row.status!=='approved'||blocked(row.host_id,row.guest_id))return error(res,403,'An approved date is required');
+     try{
+       const data=await dates.act(row,myRole,body);
+       return data?reply(res,200,data):error(res,409,'Action unavailable. Check the current date or purchase status.');
+     }catch{return error(res,502,'Could not confirm this action. Check PayPal before attempting another purchase.');}
    }
    if(route==='/api/video/accept'&&method==='POST'){
      if(!await eligibleOrError(user,res))return;
