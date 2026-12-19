@@ -36,7 +36,10 @@ button{min-height:52px}
 <p class="billing-note">Subscriptions can only be activated after PayPal confirms payment. Manage billing here or review your automatic payments in your PayPal account. Live video dates require a verified Plus/VIP membership and configured secure relay; contact exchange is not yet available.</p></section>
 <section class="panel"><h2>Saved cities</h2><form id="save"><label for="city">Choose a city</label><select id="city" required></select><button type="submit">Save city</button></form><ul id="saved-list"></ul></section>
 <section class="panel"><h2>Report a concern</h2><p>Reports are stored for platform administrator review. This does not contact emergency services.</p><form id="report"><label for="category">Category</label><select id="category"><option value="harassment">Harassment</option><option value="spam">Spam</option><option value="safety">Safety</option><option value="other">Other</option></select><label for="details">Details</label><textarea id="details" maxlength="1000" required rows="4"></textarea><button type="submit">Submit report</button></form></section>
-<section class="panel"><details id="privacy"><summary style="cursor:pointer;padding:12px 0">Delete my account</summary>
+<section class="panel"><h2>Privacy and account</h2>
+<p>Save a copy of your profile, favorite cities, outfit choices, membership status and sent gift history before you leave.</p>
+<p><a href="/api/account/export" download="AfterGlowAve-account.json">Download my account summary (JSON)</a></p>
+<details id="privacy"><summary style="cursor:pointer;padding:12px 0">Delete my account</summary>
 <p>This permanently removes your profile, login, saved cities and looks. It signs you out everywhere and closes your calls and private games. You cannot undo this.</p>
 <p>Cancel any subscription first. Past payments, safety reports, blocks and a reference number remain on file. Deletion does not issue refunds.</p>
 <form id="erase-account">

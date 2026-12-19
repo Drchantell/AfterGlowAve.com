@@ -83,6 +83,18 @@ const actual=Buffer.from(pass(typeof b.password==='string'?b.password:'',p?.salt
 const expected=Buffer.from(p?.pass_hash||'00'.repeat(64),'hex');
 if(!p||!crypto.timingSafeEqual(actual,expected))return error(res,401,'Invalid email or password');
 return reply(res,200,{member:plain(p)},begin(res,p));}
+if(route==='/api/account/export'&&method==='GET'){
+ const user=member(req);
+ if(!user)return error(res,401,'Sign in first');
+ const own=query=>db.prepare(query).all(user.id);
+ return reply(res,200,{
+  exportedAt:new Date().toISOString(),profile:plain(user),
+  cities:own('SELECT city FROM saved_cities WHERE member_id=? ORDER BY city').map(x=>x.city),
+  looks:own('SELECT look FROM member_looks WHERE member_id=? ORDER BY look').map(x=>x.look),
+  subscriptions:own('SELECT plan_key,status,mode,created_at FROM subscriptions WHERE member_id=?'),
+  sentGifts:own('SELECT drink,mode,created FROM drink_orders WHERE sender=? AND capture IS NOT NULL')
+ },{'Content-Disposition':'attachment; filename="AfterGlowAve-account.json"','Cross-Origin-Resource-Policy':'same-origin'});
+}
 if(route==='/api/account'&&method==='DELETE'){
  const body=await parse(req),user=member(req);
  if(!user)return error(res,401,'Sign in first');

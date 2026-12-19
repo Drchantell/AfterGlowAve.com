@@ -137,6 +137,12 @@ test('account deletion verifies password and billing, removes dates and revokes 
  const id=(await register.json()).member.id;
  const key=r=>r.headers.get('set-cookie').split(';')[0];
  const first=key(register),second=key(await api('/api/login','POST',person));
+ assert.equal((await api('/api/account/export')).status,401);
+ const summary=await api('/api/account/export','GET',null,first);
+ assert.match(summary.headers.get('content-disposition'),/attachment/);
+ const data=await summary.json();
+ assert.equal(data.profile.email,person.email);
+ assert.deepEqual(Object.keys(data.profile).sort(),['displayName','email','id']);
  const remove=(password,confirm='DELETE')=>api('/api/account','DELETE',{password,confirm},first);
  assert.equal((await remove('bad')).status,403);
  assert.equal((await remove(person.password,'')).status,400);
