@@ -250,6 +250,9 @@ function createBilling({db,member,parse,reply,error}) {
     db.prepare('INSERT OR IGNORE INTO billing_events(event_id,received_at) VALUES(?,?)').run(body.id,Date.now());
     return reply(res,200,{ok:true});
   }
-  return {handle,publicConfig,snapshot,tierOf,verifiedVideoTier,verifyConfiguration,ready};
+  const merchant=process.env.PAYPAL_MERCHANT_ID||'';
+  const giftsOn=process.env.ENABLE_VIRTUAL_BAR==='true'&&approved&&id&&secret&&/^https:\/\//.test(origin)&&/^[A-Z0-9]{13}$/.test(merchant)&&
+    (mode==='sandbox'||(ready&&process.env.APPROVE_LIVE_GIFTS==='true'));
+  return {gifts:{mode,merchant,client:giftsOn?id:null,call},handle,publicConfig,snapshot,tierOf,verifiedVideoTier,verifyConfiguration,ready};
 }
 module.exports={createBilling,CATALOG,LOOK_CAP};

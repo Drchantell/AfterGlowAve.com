@@ -86,13 +86,30 @@
    <button id="start-media" class="primary" type="button" disabled>Turn on camera &amp; microphone</button>
    <button id="toggle-mic" type="button" disabled>Mute microphone</button>
    <button id="toggle-camera" type="button" disabled>Turn camera off</button>
-   <button id="toggle-games" type="button">Play an arcade game alongside video</button>
+   <button id="toggle-games" type="button">Play together</button>
    <button id="end-call" class="danger" type="button">End call</button>
   </div>
   <p class="fine-print">You may mute yourself or stop your video at any time. Your date can never turn on your devices. Live video and audio are encrypted in transit; browser and device permissions still apply.</p>
+  <section id="together" hidden>
+   <h3>Where to next?</h3>
+   <div id="proposal"><select id="destination" aria-label="City"></select>
+    <select id="venue" aria-label="Stop"><option value="hangout">Scenic stop</option><option value="lounge">Lounge</option><option value="arcade">Arcade</option></select>
+    <button data-date="suggest">Invite your date</button></div>
+   <div id="pending" role="status"></div>
+   <div id="scene" hidden><h3 id="place"></h3><p id="story"></p><strong id="question"></strong>
+    <button data-date="prompt">Next question</button></div>
+   <div id="cheers"><button data-date="❤️" aria-label="Heart">❤️</button><button data-date="👏" aria-label="Applause">👏</button>
+   <button data-date="🥂" aria-label="Cheers">🥂</button><button data-date="😂" aria-label="Laugh">😂</button><output id="reaction"></output></div>
+   <details><summary>The Violet Hour · Send a virtual drink</summary>
+    <p>Digital gift for your date only. No alcohol, delivery, cash value or payout.</p>
+    <select id="drink" aria-label="Virtual gift"></select>
+    <button id="checkout">Open PayPal</button><p id="bar-status" role="status"></p><div id="paypal-gift"></div>
+   </details><p id="gift" role="status"></p>
+   <p id="date-note" role="status"></p>
+  </section>
   <section id="game-during-call" hidden aria-label="Optional arcade alongside video">
    <h3>Break the ice with a game</h3>
-   <p>Play a local game while your video date stays visible above. Shared multiplayer turns are not enabled yet.</p>
+   <p>Both open Play together. The host picks a game and the guest joins. Your cameras stay under your control.</p>
    <iframe title="AfterGlowAve arcade while on video" id="call-arcade" loading="lazy" referrerpolicy="same-origin"></iframe>
   </section>
   <div class="safety-actions">

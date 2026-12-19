@@ -1,12 +1,13 @@
 'use strict';
-const table = document.querySelector('#table');
-const menu = document.querySelector('#menu');
+const browser=typeof document!=="undefined";
+const table = browser && document.querySelector('#table');
+const menu = browser && document.querySelector('#menu');
 const names = ['Spades','Tunk','Backgammon','Chess','Neon Maze','Golf Solitaire','Mini Sudoku','City Word Search'];
 const cabinetArt=['♠','♥','⚄','♞','◈','♣','▦','✦'];
 const cabinetLabels=['CARD TABLE','CLASSIC CARDS','DICE LOUNGE','STRATEGY','NEON ACTION','SOLITAIRE','BRAIN GAME','WORD QUEST'];
 const cabinetTones=['#ff5db8','#f9cc8f','#8cf4d2','#c7a5ff','#5dfbf3','#edcd9f','#94bfff','#fa9de9'];
 let soundEnabled=false,ctx=null;
-const soundButton=document.querySelector('#arcade-sound');
+const soundButton=browser?document.querySelector('#arcade-sound'):null;
 function chirp(freq=480){
  if(!soundEnabled)return;
  try{
@@ -25,11 +26,11 @@ soundButton?.addEventListener('click',()=>{
  soundButton.innerHTML='Sound: '+(soundEnabled?'On':'Off')+' <span aria-hidden="true">♫</span>';
  if(soundEnabled)chirp(680);
 });
-let game, state;
+let game, state, match;
 const range = n => Array.from({length:n},(_,i)=>i);
 function shuffle(cards) {
   for (let i=cards.length-1;i>0;i--) {
-    const j=Math.floor(Math.random()*(i+1));
+    const j=browser?Math.floor(Math.random()*(i+1)):require("node:crypto").randomInt(i+1);
     [cards[i],cards[j]]=[cards[j],cards[i]];
   }
   return cards;
@@ -54,7 +55,7 @@ function start(n) {
   if(n===5) Object.assign(state,golfStart());
   if(n===6) Object.assign(state,sudokuStart());
   if(n===7) Object.assign(state,wordStart());
-  render();
+  if(browser)render();
 }
 function spadesOptions(s) {
   const hand=s.hands[s.turn];
@@ -73,6 +74,14 @@ function trickPlay(c) {
     s.wins[best.p%2]++;s.turn=best.p;s.trick=[];
     if(!s.hands[0].length){s.over=true;s.note+=' Your team '+(s.wins[0]>=s.bid?'made':'missed')+' its bid.';}
   }
+}
+function partnerPlay(s){
+ const options=spadesOptions(s).slice().sort((a,b)=>(suit(a)===3?20:0)+strength(a)-(suit(b)===3?20:0)-strength(b));
+ if(!s.trick.length)return options.find(c=>strength(c)===12)||options[0];
+ const lead=suit(s.trick[0].c),value=c=>(suit(c)===3?30:suit(c)===lead?15:0)+strength(c);
+ const best=s.trick.reduce((a,b)=>value(a.c)>value(b.c)?a:b);
+ if(best.p%2===s.turn%2)return options[0];
+ return options.find(c=>value(c)>value(best.c))??options[0];
 }
 function spadesUI(){
  const s=state;
@@ -106,8 +115,11 @@ function tunkAction(a,id){
  if(a==='stock'||a==='pile'){const c=(a==='stock'?s.stock:s.pile).pop();s.hands[0].push(c);s.drawn=true;s.picked=a==='pile'?c:null;s.note='Choose a card to discard.';return;}
  s.hands[0].splice(s.hands[0].indexOf(id),1);s.pile.push(id);s.drawn=false;
  if(!deadwood(s.hands[0])||!s.stock.length)return tunkEnd();
- const h=s.hands[1];h.push(s.stock.pop());const choices=h.map((c,i)=>({c,i,score:deadwood(h.filter((_,j)=>j!==i))})).sort((a,b)=>a.score-b.score);
- s.pile.push(h.splice(choices[0].i,1)[0]);s.note='Opponent discarded '+card(s.pile.at(-1))+'.';
+ if(s.remote){s.turn=1-s.turn;s.note="Discarded "+card(id);return;}
+ const h=s.hands[1];
+ const take=h.some((_,i)=>deadwood([...h.filter((_,j)=>j!==i),id])<deadwood(h));
+ h.push(take?s.pile.pop():s.stock.pop());const choices=h.map((c,i)=>({c,i,score:deadwood(h.filter((_,j)=>j!==i))})).filter(x=>!take||x.c!==id).sort((a,b)=>a.score-b.score);
+ s.pile.push(h.splice(choices[0].i,1)[0]);s.note=(take?'Opponent picked up your discard and dropped ':'Opponent discarded ')+card(s.pile.at(-1))+'.';
  if(!s.stock.length||deadwood(h)<=5)tunkEnd();
 }
 function bgStart(){
@@ -144,15 +156,19 @@ function bestBg(s){
 }
 function bgUI(){
  const s=state;
- const points=range(24).map(i=>'<span style="padding:4px;border:1px solid #777">'+(i+1)+'<br>'+(s.board[i]?(s.board[i]>0?'○':'●')+Math.abs(s.board[i]):'·')+'</span>').join('');
+ const points=[...range(12).map(i=>23-i),...range(12)].map(i=>{
+  const count=Math.abs(s.board[i]);
+  const stack=range(Math.min(4,count)).map(k=>'<span class="checker '+(s.board[i]<0?'dark':'')+'">'+(k===3&&count>4?count:'')+'</span>').join('');
+  return '<span class="backgammon-point" aria-label="Point '+(i+1)+', '+count+(s.board[i]<0?' black':' white')+'">'+(i+1)+stack+'</span>';
+ }).join('');
  const label=i=>i<0||i>23?'Bar':i+1;
- return '<p>Two players on one device. White moves toward point 24, Black toward point 1. Pick a legal move below the board. First to bear off 15 wins.</p><p>'+['White','Black'][s.turn]+' to play · Bar '+s.bar.join(' / ')+' · Off '+s.off.join(' / ')+'</p><div class="backgammon-board" role="img" aria-label="Backgammon playing board">'+points+'</div><p>'+(!s.dice.length?btn('Roll dice','roll',s.over):'Dice '+s.dice.join(' · '))+'</p>'+bestBg(s).map(({m},i)=>btn(label(m.from)+' → '+(m.to<0||m.to>23?'Off':m.to+1)+' ('+m.d+')','move-'+i)).join(' ');
+ return '<p>White moves toward point 24, Black toward point 1. Pick a legal move below the board. First to bear off 15 wins.</p><p>'+['White','Black'][s.turn]+' to play · Bar '+s.bar.join(' / ')+' · Off '+s.off.join(' / ')+'</p><div class="backgammon-board" role="img" aria-label="Backgammon playing board">'+points+'</div><p>'+(!s.dice.length?btn('Roll dice','roll',s.over):'<span class="pips" aria-label="Dice '+s.dice.join(' ')+'">'+s.dice.map(d=>'⚀⚁⚂⚃⚄⚅'[d-1]).join(' ')+'</span>')+'</p>'+bestBg(s).map(({m},i)=>btn(label(m.from)+' → '+(m.to<0||m.to>23?'Off':m.to+1)+' ('+m.d+')','move-'+i)).join(' ');
 }
 function bgAction(a,id){
  const s=state;
- if(a==='roll'){const roll=()=>1+Math.floor(Math.random()*6);s.dice=[roll(),roll()];if(s.dice[0]===s.dice[1])s.dice.push(...s.dice);}
+ if(a==='roll'){const roll=()=>browser?1+Math.floor(Math.random()*6):require("node:crypto").randomInt(1,7);s.dice=[roll(),roll()];if(s.dice[0]===s.dice[1])s.dice.push(...s.dice);}
  else bgApply(s,bestBg(s)[id].m);
- if(s.off[s.turn]===15){s.over=true;s.note=['White','Black'][s.turn]+' wins!';return;}
+ if(s.off[s.turn]===15){s.over=true;s.dice=[];s.note=['White','Black'][s.turn]+' wins!';return;}
  if(!bestBg(s).length){s.note=s.dice.length?'No further legal moves. Turn passes.':'Turn complete.';s.dice=[];s.turn=1-s.turn;}else s.note='';
 }
 const pieceNames={k:'King',q:'Queen',r:'Rook',b:'Bishop',n:'Knight',p:'Pawn'};
@@ -198,23 +214,25 @@ function legalChess(s,i,j){
 const square=i=>'abcdefgh'[i%8]+(8-(i>>3));
 function chessUI(){
  const s=state;
- return '<p>Two players on one device. Select a piece, then a highlighted destination. White starts.</p><p>'+ (s.white?'White':'Black')+' to move</p><div class="board">'+s.board.map((p,i)=>{
+ return '<p>Select a piece, then a highlighted destination. White starts.</p><p>'+ (s.white?'White':'Black')+' to move</p><div class="board">'+s.board.map((p,i)=>{
   const dest=s.sel>=0&&legalChess(s,s.sel,i);
-  return '<button aria-label="'+square(i)+' '+(p==='.'?'empty':(white(p)?'white ':'black ')+pieceNames[p.toLowerCase()])+'" class="'+(((i%8+(i>>3))%2)?'light ':'')+(s.sel===i||dest?'sel':'')+'" data-act="cell-'+i+'">'+(p==='.'?(dest?'•':'&nbsp;'):symbols['KQRBNPkqrbnp'.indexOf(p)])+'</button>';
+  return '<button aria-label="'+square(i)+' '+(p==='.'?'empty':(white(p)?'white ':'black ')+pieceNames[p.toLowerCase()])+'" class="'+(((i%8+(i>>3))%2)?'light ':'')+(s.last?.includes(i)?'recent ':'')+(s.sel===i||dest?'sel':'')+'" data-act="cell-'+i+'">'+(p==='.'?(dest?'•':'&nbsp;'):symbols['KQRBNPkqrbnp'.indexOf(p)])+'</button>';
  }).join('')+'</div>'+(s.promotion?'<p>Promote to '+['Q','R','B','N'].map(p=>btn(pieceNames[p.toLowerCase()],'promote-'+p)).join(' ')+'</p>':'');
 }
 function chessAction(a,arg){
  const s=state,i=Number(arg);
+ const from=s.sel,to=a==="promote"?s.promotion?.[1]:i;
  if(s.promotion&&a!=='promote')return;
  if(a==='promote'){chessApply(s,...s.promotion,arg);s.promotion=null;}
  else if(s.sel>=0&&legalChess(s,s.sel,i)){
   if(s.board[s.sel].toLowerCase()==='p'&&(i<8||i>=56)){s.promotion=[s.sel,i];return;}
   chessApply(s,s.sel,i);
  }else {s.sel=s.board[i]!=='.'&&white(s.board[i])===s.white?i:-1;return;}
- s.sel=-1;
+ s.last=[from,to];s.sel=-1;
  const check=attacked(s,s.board.indexOf(s.white?'K':'k'),!s.white);
  s.over=!range(64).some(from=>range(64).some(to=>legalChess(s,from,to)));
- s.note=s.over?(check?'Checkmate. '+(s.white?'Black':'White')+' wins.':'Stalemate.'):(check?'Check.':'');
+ s.note=square(from)+' → '+square(to)+' · '+(s.over?(check?'Checkmate. '+(s.white?'Black':'White')+' wins.':'Stalemate.'):(check?'Check.':'Next move'));
+ if(!s.over&&/^(?:[bn])?$/i.test(s.board.join('').replace(/[.k]/gi,''))){s.over=true;s.note='Draw · insufficient material.';}
 }
 const labyrinth=['#############','#.....#.....#','#.###.#.###.#','#...........#','###.#.#.#.###','#...#...#...#','#.#.#####.#.#','#...........#','#############'].join('');
 const directions={up:-13,down:13,left:-1,right:1};
@@ -238,20 +256,22 @@ function mazeAction(dir){
 }
 function render(){
  menu.innerHTML=names.map((n,i)=>'<button type="button" class="cabinet" data-act="open-'+i+'" style="--cab-tone:'+cabinetTones[i]+'" aria-pressed="'+(i===game)+'"><span class="cab-art" aria-hidden="true">'+cabinetArt[i]+'</span><span class="cab-label">'+n+'</span><span class="cab-category">'+cabinetLabels[i]+'</span><span class="cab-play">'+(i===game?'● NOW PLAYING':'▶ PLAY GAME')+'</span></button>').join('');
- table.innerHTML='<h2>'+names[game]+'</h2>'+[spadesUI,tunkUI,bgUI,chessUI,mazeUI,golfUI,sudokuUI,wordUI][game]()+'<p class="game-feedback">'+state.note+'</p>'+'<button type="button" class="game-reset" data-act="reset">↻ New game</button>';
+ table.innerHTML='<h2>'+names[game]+'</h2>'+[spadesUI,tunkUI,bgUI,chessUI,mazeUI,golfUI,sudokuUI,wordUI][game]()+'<p class="game-feedback">'+state.note+'</p>'+(match?'':'<button type="button" class="game-reset" data-act="reset">↻ New game</button>');
+ if(match)table.querySelectorAll('button').forEach(b=>b.disabled ||= !match.mine || state.over);
  const title=document.querySelector('#machine-title');if(title)title.textContent=names[game].toUpperCase()+' · AFTERGLOW ARCADE';
  const message=document.querySelector('#arcade-announcer');if(message)message.textContent=state.note || names[game]+' ready';
 }
-document.addEventListener('click',event=>{
+if(browser)document.addEventListener('click',event=>{
  const control=event.target.closest('[data-act]');if(!control)return;
  const [action,arg]=control.dataset.act.split('-'),id=Number(arg);
- if(action==='open'){chirp(620);return start(id);}
+ if(action==='open'){if(match)return;chirp(620);start(id);table.focus();return;}
+ if(match)return onlineMove(action,arg);
  if(action==='reset'){chirp(500);return start(game);}
  if(state.over)return;
  chirp(370);
  if(game===0){
   if(action==='bid')state.bid=id;else trickPlay(id);
-  while(state.turn!==0&&!state.over)trickPlay(spadesOptions(state).slice().sort((a,b)=>strength(a)-strength(b))[0]);
+  while(state.turn!==0&&!state.over)trickPlay(partnerPlay(state));
  }else if(game===1)tunkAction(action,id);
  else if(game===2)bgAction(action,id);
  else if(game===3)chessAction(action,arg);
@@ -261,8 +281,128 @@ document.addEventListener('click',event=>{
  else wordAction(id);
  render();
 });
-document.addEventListener('keydown',e=>{
+if(browser)document.addEventListener('keydown',e=>{
  const dir=e.key.replace('Arrow','').toLowerCase();
  if(game===4&&!state.over&&Object.hasOwn(directions,dir)){e.preventDefault();chirp(365);mazeAction(dir);render();}
 });
-start(0);
+if(browser)start(0);
+
+// Synchronous server adapter. Only legal actions can change a stored position.
+if(!browser)module.exports={
+ create(n){
+  start(n);
+  return {...state,remote:true,turn:0};
+ },
+ view(n,s,seat){
+  if(n!==1)return s;
+  const {hands,stock,picked,...visible}=s;
+  return {...visible,hands:[hands[seat]],stock:{length:stock.length},
+   picked:s.turn===seat?picked:null,note:s.over?'Final deadwood · You '+deadwood(hands[seat])+' · Rival '+deadwood(hands[1-seat])+' (lowest wins)':s.note};
+ },
+ move(n,s,b){
+  state=structuredClone(s);
+  const {action:a,id}=b;
+  if(s.over)return;
+  if(n===3){
+   if(![b.from,id].every(x=>Number.isInteger(x)&&x>=0&&x<64)||
+      !legalChess(state,b.from,id)||!['Q','B','N','R'].includes(b.piece))return;
+   state.sel=b.from;
+   chessAction('cell',id);
+   if(state.promotion)chessAction('promote',b.piece);
+   state.turn=Number(!state.white);
+  }else if(n===2){
+   if(a==='roll'?s.dice.length:a!=='move'||!Number.isInteger(id)||!bestBg(s)[id])return;
+   bgAction(a,id);
+  }else{
+   const hand=s.hands[s.turn];
+   if(s.drawn ? a!=='drop'||!hand.includes(id)||id===s.picked :
+      !['stock','pile','knock'].includes(a)||(a==='knock'?deadwood(hand)>5:!s[a].length))return;
+   if(s.turn)state.hands.reverse();
+   tunkAction(a,id);
+   if(s.turn)state.hands.reverse();
+  }
+  return state;
+ }
+};
+
+const get=id=>document.getElementById(id);
+const dateId=browser&&new URLSearchParams(location.hash.slice(1)).get('date');
+let busy=false;
+function lobby(status,host=true,invite=false){
+ match=null;
+ document.body.classList.remove('paired');
+ get('lobby').hidden=!host&&!invite;
+ get('host').hidden=get('duel').hidden=!host;
+ get('join').hidden=!!dateId&&!invite;
+ get('pin').hidden=!!dateId;
+ get('leave').hidden=get('again').hidden=true;
+ get('match-status').textContent=status;
+ get('daily').hidden=!!dateId;
+ document.querySelector('.arcade-machine').hidden=!!dateId;
+ if(!dateId&&state?.remote)start(0);
+}
+async function exchange(op,extra={}){
+ if(busy)return;
+ busy=true;
+ try{
+  const response=await fetch('/api/table',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({op,code:match?.code,version:match?.version,call:dateId||undefined,...extra}),signal:AbortSignal.timeout(8000)});
+  const data=await response.json();
+  if(!response.ok){
+   if([401,403,404].includes(response.status))return lobby(data.error,!dateId);
+   get('match-status').textContent=data.error;return;
+  }
+  if(data.closed)return lobby('Table ended.',!dateId);
+  if(data.waiting)return lobby(data.host?'Choose a game for your date.':'Waiting for the host to choose a game.',data.host);
+  if(data.invite)return lobby('Your date picked '+names[data.invite]+'.',false,true);
+  if(op==='sync'&&match?.version===data.version&&match.game===data.game)return;
+  match=data;game=data.game;state=data.position;
+  document.body.classList.add('paired');
+  document.querySelector('.arcade-machine').hidden=false;
+  get('daily').hidden=get('lobby').hidden=true;
+  get('leave').hidden=false;
+  get('again').hidden=!state.over||data.voted;
+  const side=game===1?'Tunk':data.seat?'Black':'White';
+  get('match-status').textContent=!data.ready?(dateId?'Waiting for your date to join.':'Share privately · '+data.code):
+   state.over?(data.voted?'Waiting for rematch approval.':'Game over'):side+' · '+(data.mine?'Your turn':'Their turn');
+  render();
+  
+  if(data.mine&&op==='sync')chirp(620);
+ }catch{get('match-status').textContent='Connection interrupted. Check your connection and try again.';}
+ finally{busy=false;}
+}
+function onlineMove(action,arg){
+ if(!match.mine||state.over||busy)return;
+ const id=Number(arg);
+ if(game!==3)return exchange('move',{action,id});
+ if(action==='promote')return exchange('move',{from:state.sel,id:state.promotion[1],piece:arg});
+ if(state.promotion)return;
+ if(state.sel>=0&&legalChess(state,state.sel,id)){
+  if(state.board[state.sel].toLowerCase()==='p'&&(id<8||id>=56)){
+   state.promotion=[state.sel,id];render();return;
+  }
+  return exchange('move',{from:state.sel,id,piece:'Q'});
+ }
+ chessAction(action,arg);render();
+}
+if(browser){
+ if(dateId)document.body.classList.add('in-date');
+ lobby(dateId?'Checking your table…':'Sign in to play together. Tables expire after two hours of inactivity.',!dateId);
+ get('host').onclick=()=>exchange('create',{game:Number(get('duel').value)});
+ get('join').onclick=()=>exchange('join',{code:get('pin').value.trim()});
+ get('leave').onclick=()=>exchange('leave');
+ get('again').onclick=()=>exchange('again');
+ get('daily').onclick=()=>{
+  const day=Math.floor(Date.now()/86400000);
+  start(6);
+  const permutation=[1,2,3,4];
+  let seed=day;
+  for(let i=4;i>0;i--){const j=seed%i;seed=Math.floor(seed/i);[permutation[i-1],permutation[j]]=[permutation[j],permutation[i-1]];}
+  state.answer=Array.from('1234341221434321',c=>permutation[c-1]);
+  state.values=state.answer.map((v,i)=>state.fixed.has(i)?v:0);
+  state.note='Daily Mini Sudoku · '+new Date().toISOString().slice(0,10);
+  render();table.focus();
+ };
+ if(dateId)exchange('sync');
+ setInterval(()=>{if((match||dateId)&&!document.hidden)exchange('sync');},1800);
+}

@@ -21,6 +21,13 @@ async function api(url,method='GET',body){
 }
 const send=(path,body)=>api('/api/video/'+path,'POST',{callId,...body});
 function cleanLocal(){
+ el('together').hidden=true;
+ el('paypal-gift').replaceChildren();
+ el('checkout').hidden=false;
+ el('drink').disabled=false;
+ el('game-during-call').hidden=true;
+ el('call-arcade').removeAttribute('src');
+ el('toggle-games').textContent='Play together';
  if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;}
  if(peer){peer.ontrack=null;peer.onicecandidate=null;peer.onconnectionstatechange=null;peer.close();peer=null;}
  local.srcObject=null;remote.srcObject=null;local.hidden=false;remote.hidden=false;
@@ -59,8 +66,87 @@ function showInvite(code){
  el('invite-result').hidden=false;
  try{sessionStorage.setItem('aga-video-invite',code);}catch{}
 }
+const cityData=import('./data.js').then(({cities})=>{
+ for(const [id,c] of Object.entries(cities).sort((a,b)=>a[1].name.localeCompare(b[1].name))){
+  el('destination').add(new Option(c.name,id));
+ }
+ el('destination').value='charlotte';
+ return cities;
+});
+const prompts=['If we had one free evening here, what would you plan first?','Which song belongs on our date playlist?','What food would you insist I try here?','What is your funniest first-date story?','Which little gesture makes you feel appreciated?','Where should we meet on the Ave next time?'];
+let lastDate='',lastReaction=0;
+async function showDate(row){
+ const d=row.date,cities=await cityData;
+ if(session!==row)return;
+ const stamp=[row.callId,d.version,d.gift?.name,d.gift?.sent].join('/');
+ if(stamp===lastDate)return;
+ lastDate=stamp;
+ const pending=el('pending');
+ pending.replaceChildren();
+ el('proposal').hidden=!!d.pending;
+ if(d.pending){
+  const c=cities[d.pending.city],mine=d.pending.by===row.role;
+  pending.textContent=(mine?'You suggested ':'Your date suggests ')+c[d.pending.place]+' in '+c.name+'. ';
+  for(const label of mine?['Cancel']:['Accept','Pass']){
+   const button=document.createElement('button');button.textContent=label;button.dataset.date=label.toLowerCase();pending.append(button);
+  }
+ }
+ el('scene').hidden=!d.stop;
+ if(d.stop){
+  const c=cities[d.stop.city];
+  el('scene').style.setProperty('--tone',c.tone);
+  el('place').textContent=c.name+' · '+c[d.stop.place];
+  el('story').textContent=d.stop.place==='hangout'?c.hangoutCopy:d.stop.place==='arcade'?'Open Play together above to start your match.':c.story;
+  el('question').textContent=prompts[d.prompt];
+ }
+ if(d.reaction&&d.reaction.time>lastReaction){
+  lastReaction=d.reaction.time;
+  el('reaction').textContent=(d.reaction.by===row.role?'You ':'Your date ')+d.reaction.icon;
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)el('reaction').animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],450);
+ }
+ if(!el('drink').options.length)d.drinks.forEach((name,i)=>el('drink').add(new Option(name+' · $'+d.price+' USD',i)));
+ el('checkout').disabled=!d.client;
+ el('bar-status').textContent=d.client?(d.mode==='sandbox'?'PayPal test mode · no real money.':'One-time purchase via PayPal.'):'Preview menu · payments unavailable.';
+ el('gift').textContent=d.gift?(d.gift.sent?'You sent ':'Your date sent you ')+d.gift.name+' 🥂':'';
+}
+el('together').onclick=async e=>{
+ const action=e.target.dataset.date;
+ if(!action||!session?.date)return;
+ el('date-note').textContent='';
+ try{
+  await send('date',{action,version:session.date.version,city:el('destination').value,place:el('venue').value});
+  await poll();
+ }catch(err){el('date-note').textContent=err.message;}
+};
+el('checkout').onclick=async()=>{
+ const id=callId,client=session?.date?.client,drink=Number(el('drink').value);
+ if(!client)return;
+ const fail=()=>{el('bar-status').textContent='Payment unconfirmed. Check PayPal before retrying.';};
+ el('checkout').hidden=true;el('drink').disabled=true;
+ try{
+  if(!window.paypal)await new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   script.src='https://www.paypal.com/sdk/js?client-id='+encodeURIComponent(client)+'&currency=USD&intent=capture';
+   script.onload=resolve;script.onerror=reject;document.head.append(script);
+  });
+  if(callId!==id)return;
+  const order=body=>api('/api/video/date','POST',{callId:id,...body});
+  await window.paypal.Buttons({
+   createOrder:async()=> (await order({action:'order',drink})).id,
+   onApprove:async data=>{
+    await order({action:'capture',id:data.orderID});
+    if(callId===id){el('bar-status').textContent='Gift delivered.';el('paypal-gift').replaceChildren();await poll();}
+   },
+   onCancel:()=>{el('checkout').hidden=false;el('drink').disabled=false;el('paypal-gift').replaceChildren();},
+   onError:fail
+  }).render('#paypal-gift');
+ }catch{fail();}
+};
+
 function update(row){
  session=row;
+ el('together').hidden=!row.date;
+ if(row.date)showDate(row);
  if(!callId||row.callId!==callId)return;
  const active=!terminal.has(row.status);
  el('call-panel').hidden=false;
@@ -69,6 +155,7 @@ function update(row){
  el('guest-request-name').textContent=row.peerName||'A member';
  el('guest-approval').hidden=!(row.status==='pending'&&row.role==='host');
  el('start-media').disabled=!active||row.status!=='approved'||Boolean(stream)||mediaStarting;
+ el('toggle-games').disabled=row.status!=='approved';
  el('end-call').disabled=!active;
  el('block-peer').disabled=!row.peerName;
  el('report-peer').disabled=!row.peerName;
@@ -84,7 +171,7 @@ function update(row){
   else if(!connectionEstablished)callSay('Both cameras are ready. Connecting private video and audio…');
  }
  if(terminal.has(row.status)){
-  if(stream||peer)cleanLocal();
+  cleanLocal();
   clearInterval(pollTimer);pollTimer=null;
   el('start-media').disabled=true;el('create-invite').disabled=!(config?.eligible);
   el('join-invite').disabled=!(config?.eligible);
@@ -200,7 +287,7 @@ async function poll(){
    await createOfferIfReady();
   }
  }catch(e){
-  if(e.status===404){callSay('This private room is unavailable. Please create a new invitation.');cleanLocal();clearInterval(pollTimer);pollTimer=null;}
+  if([401,403,404].includes(e.status)){callSay('The session or date has ended. Sign in to start a new invitation.');cleanLocal();setCallId(null);clearInterval(pollTimer);pollTimer=null;}
   else callSay('Connection to the video service was interrupted: '+e.message);
  }finally{polling=false;}
 }
@@ -348,8 +435,8 @@ el('tap-audio').addEventListener('click',async()=>{
 el('toggle-games').addEventListener('click',()=>{
  const section=el('game-during-call');
  section.hidden=!section.hidden;
- el('toggle-games').textContent=section.hidden?'Play an arcade game alongside video':'Close the arcade game';
- if(!section.hidden&&!el('call-arcade').getAttribute('src'))el('call-arcade').src='/play/arcade.html';
+ el('toggle-games').textContent=section.hidden?'Play together':'Close the arcade game';
+ if(!section.hidden&&!el('call-arcade').getAttribute('src'))el('call-arcade').src='/play/arcade.html#date='+callId;
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
 window.addEventListener('pagehide',stopOnExit);

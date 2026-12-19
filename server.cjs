@@ -37,8 +37,8 @@ function limited(req){
  const ip=req.socket.remoteAddress||'unknown',route=String(req.url||'').split('?')[0],now=Date.now();
  // Separate sensitive auth attempts from harmless page-data and room-status polling.
  // Avoid one busy shared IP disabling unrelated pages or all members in a lobby.
- const bucket=['/api/login','/api/register'].includes(route)?route:
-  ['/api/rooms','/api/video/call','/api/video/events'].includes(route)?'realtime-poll':
+ const bucket=['/api/login','/api/register','/api/account'].includes(route)?route:
+  ['/api/table','/api/rooms','/api/video/call','/api/video/events'].includes(route)?'realtime-poll':
   route==='/api/video/signal'?'video-signal':
   ['GET','HEAD'].includes(req.method)&&['/api/me','/api/cities','/api/saved-cities','/api/billing/config','/api/billing/me','/api/video/config'].includes(route)?'account-reads':'other';
  const limit=bucket==='realtime-poll'?(PROD?360:3000):
@@ -61,12 +61,14 @@ function valid(s,n){return typeof s==='string'&&s.trim().length>0&&s.trim().leng
 function email(s){return typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);}
 const rooms=createRoomQueue({db,member,parse,reply,error,cities:CITIES});
 const billing=createBilling({db,member,parse,reply,error});
-const video=createVideoService({db,member,parse,reply,error,tierOf:billing.tierOf,verifiedVideoTier:billing.verifiedVideoTier});
+const video=createVideoService({db,member,parse,reply,error,tierOf:billing.tierOf,verifiedVideoTier:billing.verifiedVideoTier,gifts:billing.gifts});
+const tables=require('./tables.cjs')({db,member,parse,reply,error});
 async function api(req,res,url){
 const route=url.pathname,method=req.method;
 if(route==='/api/health'&&method==='GET')return reply(res,200,{ok:true,service:'AGA'});
 if(limited(req))return error(res,429,'Too many requests');
 if(!['GET','HEAD'].includes(method)&&req.headers.origin&&req.headers.origin!==(process.env.PUBLIC_ORIGIN||((PROD?'https':'http')+'://'+req.headers.host)))return error(res,403,'Origin not allowed');
+if(route==='/api/table')return tables(req,res);
 if(route==='/api/rooms'||route.startsWith('/api/rooms/'))return rooms.handle(req,res,url);
 if(route.startsWith('/api/billing/')||route==='/api/looks')return billing.handle(req,res,url);
 if(route.startsWith('/api/video/'))return video.handle(req,res,url);
@@ -81,6 +83,44 @@ const actual=Buffer.from(pass(typeof b.password==='string'?b.password:'',p?.salt
 const expected=Buffer.from(p?.pass_hash||'00'.repeat(64),'hex');
 if(!p||!crypto.timingSafeEqual(actual,expected))return error(res,401,'Invalid email or password');
 return reply(res,200,{member:plain(p)},begin(res,p));}
+if(route==='/api/account/export'&&method==='GET'){
+ const user=member(req);
+ if(!user)return error(res,401,'Sign in first');
+ const own=query=>db.prepare(query).all(user.id);
+ return reply(res,200,{
+  exportedAt:new Date().toISOString(),profile:plain(user),
+  cities:own('SELECT city FROM saved_cities WHERE member_id=? ORDER BY city').map(x=>x.city),
+  looks:own('SELECT look FROM member_looks WHERE member_id=? ORDER BY look').map(x=>x.look),
+  subscriptions:own('SELECT plan_key,status,mode,created_at FROM subscriptions WHERE member_id=?'),
+  sentGifts:own('SELECT drink,mode,created FROM drink_orders WHERE sender=? AND capture IS NOT NULL')
+ },{'Content-Disposition':'attachment; filename="AfterGlowAve-account.json"','Cross-Origin-Resource-Policy':'same-origin'});
+}
+if(route==='/api/account'&&method==='DELETE'){
+ const body=await parse(req),user=member(req);
+ if(!user)return error(res,401,'Sign in first');
+ if(body.confirm!=='DELETE'||typeof body.password!=='string'||body.password.length>128)
+  return error(res,400,'Enter your password and type DELETE.');
+ const auth=db.prepare('SELECT salt,pass_hash FROM members WHERE id=?').get(user.id);
+ if(!crypto.timingSafeEqual(Buffer.from(pass(body.password,auth.salt),'hex'),Buffer.from(auth.pass_hash,'hex')))
+  return error(res,403,'Incorrect password.');
+ const id=user.id;
+ if(db.prepare("SELECT 1 FROM subscriptions WHERE member_id=? AND status NOT IN ('CANCELLED','EXPIRED')").get(id))
+  return error(res,409,'Cancel your subscription in Membership & billing and verify its status before deleting. Check PayPal for any pending agreement.');
+ const calls=db.prepare('SELECT id FROM video_calls WHERE host_id=? OR guest_id=?').all(id,id);
+ db.exec('BEGIN IMMEDIATE');
+ try{
+  for(const name of ['sessions','saved_cities','member_looks','room_tickets'])
+   db.prepare('DELETE FROM '+name+' WHERE member_id=?').run(id);
+  db.prepare('DELETE FROM private_games WHERE host=? OR guest=?').run(id,id);
+  db.prepare('DELETE FROM video_calls WHERE host_id=? OR guest_id=?').run(id,id);
+  // Keep the internal key for safety reports, blocks and financial history.
+  // No valid login can match this marker. SQLite cannot reassign the ID.
+  db.prepare("UPDATE members SET email='deleted:'||id,display_name='Deleted member',salt='',pass_hash='',created=0 WHERE id=?").run(id);
+  db.exec('COMMIT');
+ }catch(e){db.exec('ROLLBACK');throw e;}
+ for(const row of calls)video.clearEvents(row.id);
+ return reply(res,200,{deleted:true},{'Set-Cookie':cookie('',0)});
+}
 if(route==='/api/logout'&&method==='POST'){const p=member(req);if(p)rooms.releaseUser(p.id);const t=token(req);if(/^[0-9a-f]{64}$/.test(t))db.prepare('DELETE FROM sessions WHERE token_hash=?').run(hash(t));return reply(res,200,{ok:true},{'Set-Cookie':cookie('',0)});}
 if(route==='/api/me'&&method==='GET'){const p=member(req);return p?reply(res,200,{member:plain(p)}):error(res,401,'Sign in first');}
 if(route==='/api/cities'&&method==='GET')return reply(res,200,{cities:CITIES});
@@ -102,6 +142,11 @@ const url=new URL(req.url,'http://localhost');
 if(url.pathname==='/play'&&['GET','HEAD'].includes(req.method)){res.writeHead(308,{'Location':'/play/','Cache-Control':'no-store'});return res.end();}
 if(url.pathname.startsWith('/api/'))return await api(req,res,url);
 if (url.pathname.startsWith('/play/')||url.pathname==='/video.html') res.setHeader('Permissions-Policy','geolocation=(), camera=(self), microphone=(self)');
+if(url.pathname==='/play/arcade.html'){
+ res.setHeader('X-Frame-Options','SAMEORIGIN');
+ res.setHeader('Content-Security-Policy',"frame-ancestors 'self'");
+ res.setHeader('Permissions-Policy','geolocation=(), camera=(), microphone=()');
+}
 const file=Object.hasOwn(pages,url.pathname) && pages[url.pathname];if(!file||!['GET','HEAD'].includes(req.method))return error(res,404,'Not found');
 const full=path.join(ROOT,file);fs.stat(full,(e,stat)=>{if(e||!stat.isFile())return error(res,404,'Not found');
 const type=playTypes[path.extname(file)];

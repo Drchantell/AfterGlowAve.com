@@ -13,6 +13,8 @@ Author: Dr. Chantell McDowell
 
 ## Current features
 
+[Private date and staging guide](DATE_NIGHT.md) · The full arcade at /play/arcade.html includes shared Chess, Backgammon and Tunk for two members. Approved video dates support shared city suggestions and reactions. The virtual gift bar is disabled by default.
+
 This repository contains a responsive landing page, a searchable alphabetical sample city directory, an authenticated capacity-balanced room seat preview, an arcade with local tic-tac-toe and dice, and a **Node.js + SQLite account API**. Registration, sign-in, sign-out, saved favorite cities, and safety-report submission are implemented in source code.
 
 Private 1:1 WebRTC member video-date **code is implemented** (invitation, mutual approval, camera/microphone controls, peer signaling, end call, report and block), but **production calls are not enabled or verified**. A verified Plus/VIP subscription, TURN relay, HTTPS, and real-device safety testing are required before public calling. See [VIDEO_DATE_SETUP.md](VIDEO_DATE_SETUP.md). Live multiplayer rooms, email verification, password recovery, moderation dashboard, and public app-store builds **are not implemented**. PayPal subscription **integration code** (checkout, provider verification, webhook validation, cancellation and outfit entitlements) has been added, but **live charging remains disabled until the merchant completes configuration, production safety requirements, and approval**. See [PAYPAL_SETUP.md](PAYPAL_SETUP.md). Do not sell unavailable video or contact-exchange features.
@@ -20,7 +22,7 @@ Private 1:1 WebRTC member video-date **code is implemented** (invitation, mutual
 
 ## November 29 UX and room-queue update
 
-- **Accounts:** Log In and Join Now links appear throughout the main web pages. These lead to the working Node.js registration/sign-in form at `/account.html#register` and `/account.html#login`. Email verification, password recovery and account deletion are still not implemented.
+- **Accounts:** Log In and Join Now links appear throughout the main web pages. These lead to the working Node.js registration/sign-in form at `/account.html#register` and `/account.html#login`. Members can download a summary or delete their account at /account.html#privacy. Deletion removes identifying profile and login data, sessions, preferences, private tables and calls. Safety and billing records retain an internal reference. Email verification and password recovery remain open.
 - **Subscription infrastructure:** Free has one server-saved outfit, Plus costs $5.99/month or $59.99/year and allows 10 server-saved outfits, and VIP costs $44.99/month with access to all available outfits. PayPal hosted checkout, plan verification, signed webhooks, membership state and cancellation are implemented, but checkout refuses requests without verified merchant settings and explicitly approved launch conditions. **No real payments have been connected or verified yet**. See [PAYPAL_SETUP.md](PAYPAL_SETUP.md).
 - **Music:** The home page has an explicit opt-in reggae demo player; `/play/index.html` has a DJ player with volume and mute controls. Browsers block autoplay until the visitor taps/clicks Play. The Biggie / 2Pac / Nas / Jadakiss / Papoose artist items are links to external licensed discovery services, not recordings included in the app.
 - **Straight Connections:** A self-selected heterosexual community page is available at `/play/index.html#straight` and via the room selector. Other identity communities remain available. The platform does not verify orientation.
@@ -64,7 +66,7 @@ PORT=3000
 
 Use the actual final domain and filesystem path from your host; do not copy the example path blindly. Put the Node service behind a properly configured HTTPS reverse proxy. Set up backups and restricted administrative access to stored safety reports. Review rate-limiting and abuse prevention for multi-instance deployments. Obtain an external security review before collecting real user data.
 
-Additional production requirements: verified adult access/age safeguards, email verification, password reset, account deletion/data export, privacy policy and terms, consent and blocking/reporting workflows, active moderation and escalation, payments with verified server-side webhooks, video service and permissions, end-to-end automated browser tests, and app-store compliance review.
+Additional production requirements: verified adult access/age safeguards, email verification, password reset, data export, privacy policy and terms, consent and blocking/reporting workflows, active moderation and escalation, payments with verified server-side webhooks, video service and permissions, end-to-end automated browser tests, and app-store compliance review.
 
 ## Files
 

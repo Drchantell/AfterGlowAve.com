@@ -130,3 +130,38 @@ test('billing routes fail closed without PayPal credentials and do not grant a p
  result=await api('/api/looks','POST',{look:1},cookie);assert.equal(result.status,200);
  result=await api('/api/looks','POST',{look:99},cookie);assert.equal(result.status,400);
 });
+
+test('account deletion verifies password and billing, removes dates and revokes every session',async()=>{
+ const person={email:'retire@example.test',password:'ExamplePass123!',displayName:'Test Adult',adultConfirmed:true};
+ const register=await api('/api/register','POST',person);
+ const id=(await register.json()).member.id;
+ const key=r=>r.headers.get('set-cookie').split(';')[0];
+ const first=key(register),second=key(await api('/api/login','POST',person));
+ assert.equal((await api('/api/account/export')).status,401);
+ const summary=await api('/api/account/export','GET',null,first);
+ assert.match(summary.headers.get('content-disposition'),/attachment/);
+ const data=await summary.json();
+ assert.equal(data.profile.email,person.email);
+ assert.deepEqual(Object.keys(data.profile).sort(),['displayName','email','id']);
+ const remove=(password,confirm='DELETE')=>api('/api/account','DELETE',{password,confirm},first);
+ assert.equal((await remove('bad')).status,403);
+ assert.equal((await remove(person.password,'')).status,400);
+ db.prepare("INSERT INTO subscriptions(paypal_id,member_id,plan_key,status,last_checked,created_at) VALUES('TESTSUB',?,'plus_monthly','ACTIVE_PAID',0,0)").run(id);
+ assert.equal((await remove(person.password)).status,409);
+ db.exec("UPDATE subscriptions SET status='CANCELLED' WHERE paypal_id='TESTSUB'");
+ await api('/api/saved-cities','POST',{city:'Charlotte'},first);
+ await api('/api/table','POST',{op:'create',game:3},first);
+ await api('/api/report','POST',{category:'spam',details:'Synthetic report to retain'},first);
+ db.prepare("INSERT INTO video_calls(id,code_hash,host_id,status,created_at,expires_at,host_seen) VALUES('closing','unique-code',?,'approved',0,9999999999999,0)").run(id);
+ db.exec("INSERT INTO date_plans VALUES('closing','{}')");
+ assert.equal((await remove(person.password)).status,200);
+ for(const token of [first,second])assert.equal((await api('/api/me','GET',null,token)).status,401);
+ assert.equal((await api('/api/login','POST',person)).status,401);
+ assert.equal(db.prepare('SELECT * FROM private_games WHERE host=?').get(id),undefined);
+ assert.equal(db.prepare('SELECT * FROM saved_cities WHERE member_id=?').get(id),undefined);
+ assert.equal(db.prepare("SELECT * FROM date_plans WHERE call_id='closing'").get(),undefined);
+ assert.ok(db.prepare('SELECT * FROM reports WHERE member_id=?').get(id));
+ const fresh=await api('/api/register','POST',person);
+ assert.equal(fresh.status,201);
+ assert.notEqual((await fresh.json()).member.id,id);
+});

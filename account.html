@@ -35,7 +35,19 @@ button{min-height:52px}
 <button type="button" id="cancel-billing" class="hidden">Cancel PayPal subscription</button></div>
 <p class="billing-note">Subscriptions can only be activated after PayPal confirms payment. Manage billing here or review your automatic payments in your PayPal account. Live video dates require a verified Plus/VIP membership and configured secure relay; contact exchange is not yet available.</p></section>
 <section class="panel"><h2>Saved cities</h2><form id="save"><label for="city">Choose a city</label><select id="city" required></select><button type="submit">Save city</button></form><ul id="saved-list"></ul></section>
-<section class="panel"><h2>Report a concern</h2><p>Reports are stored for platform administrator review. This does not contact emergency services.</p><form id="report"><label for="category">Category</label><select id="category"><option value="harassment">Harassment</option><option value="spam">Spam</option><option value="safety">Safety</option><option value="other">Other</option></select><label for="details">Details</label><textarea id="details" maxlength="1000" required rows="4"></textarea><button type="submit">Submit report</button></form></section></div>
+<section class="panel"><h2>Report a concern</h2><p>Reports are stored for platform administrator review. This does not contact emergency services.</p><form id="report"><label for="category">Category</label><select id="category"><option value="harassment">Harassment</option><option value="spam">Spam</option><option value="safety">Safety</option><option value="other">Other</option></select><label for="details">Details</label><textarea id="details" maxlength="1000" required rows="4"></textarea><button type="submit">Submit report</button></form></section>
+<section class="panel"><h2>Privacy and account</h2>
+<p>Save a copy of your profile, favorite cities, outfit choices, membership status and sent gift history before you leave.</p>
+<p><a href="/api/account/export" download="AfterGlowAve-account.json">Download my account summary (JSON)</a></p>
+<details id="privacy"><summary style="cursor:pointer;padding:12px 0">Delete my account</summary>
+<p>This permanently removes your profile, login, saved cities and looks. It signs you out everywhere and closes your calls and private games. You cannot undo this.</p>
+<p>Cancel any subscription first. Past payments, safety reports, blocks and a reference number remain on file. Deletion does not issue refunds.</p>
+<form id="erase-account">
+<label for="erase-password">Current password</label><input id="erase-password" type="password" autocomplete="current-password" required maxlength="128">
+<label for="erase-confirm">Type DELETE to confirm</label><input id="erase-confirm" autocomplete="off" pattern="DELETE" required>
+<button type="submit">Permanently delete my account</button>
+<button type="button" id="keep-account">Keep my account</button>
+<p id="erase-result" role="alert"></p></form></details></section></div>
 </main><footer>Meet Me on the Ave · © AfterGlowAve · Created by Cha’Rue LLC</footer>
 <script>
 (()=>{'use strict';const byId=x=>document.getElementById(x),guest=byId('guest'),member=byId('member'),status=byId('status');
@@ -69,10 +81,31 @@ byId('cancel-billing').addEventListener('click',async()=>{
 });
 byId('register').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await request('/api/register','POST',{displayName:f.get('name'),email:f.get('email'),password:f.get('password'),adultConfirmed:f.get('adult')==='on'});e.target.reset();message('Account created.');await init();}catch(err){message(err.message);}});
 byId('login').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await request('/api/login','POST',{email:f.get('email'),password:f.get('password')});e.target.reset();message('Signed in.');await init();}catch(err){message(err.message);}});
+const erase=byId('erase-account');
+function closeErase(){erase.reset();byId('privacy').open=false;byId('erase-result').textContent='';}
+byId('keep-account').onclick=closeErase;
+erase.onsubmit=async event=>{
+ event.preventDefault();
+ const button=erase.querySelector('button[type=submit]');
+ button.disabled=true;
+ try{
+  await request('/api/account','DELETE',{password:byId('erase-password').value,confirm:byId('erase-confirm').value});
+  closeErase();
+  try{
+   for(const key of Object.keys(localStorage))if(/^(afterglow-|face2face-)/.test(key))localStorage.removeItem(key);
+   for(const key of ['aga-video-call','aga-video-invite'])sessionStorage.removeItem(key);
+  }catch{}
+  location.replace('/account.html?closed=1#deleted');
+ }catch(e){byId('erase-result').textContent=e.message;byId('erase-password').value='';}
+ finally{button.disabled=false;}
+};
+if(location.hash==='#deleted')message('Account deleted. You have been signed out on all devices.');
+byId('logout').addEventListener('click',closeErase);
 byId('logout').addEventListener('click',async()=>{try{await request('/api/logout','POST');message('Signed out.');await init();}catch(e){message(e.message);}});
 byId('save').addEventListener('submit',async e=>{e.preventDefault();const city=byId('city').value;try{await request('/api/saved-cities','POST',{city});await loadSaved();message(city+' saved.');}catch(err){message(err.message);}});
 byId('report').addEventListener('submit',async e=>{e.preventDefault();try{const result=await request('/api/report','POST',{category:byId('category').value,details:byId('details').value});e.target.reset();message(result.message);}catch(err){message(err.message);}});
 function focusAccountSection(){
+  if(location.hash==='#privacy'){if(!member.classList.contains('hidden')){byId('privacy').open=true;byId('privacy').scrollIntoView();}else message('Sign in and choose Delete my account. You will need your current password.');return;}
   const target=location.hash==='#login'?'login':location.hash==='#register'?'register':null;
   if(!target)return;
   const form=byId(target);

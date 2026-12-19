@@ -291,3 +291,20 @@ test('AGA logo, Cha’Rue attribution and app icons load throughout the web app'
   await page.goto('/');
   await expect(page.getByRole('heading',{name:'Meet Me on the Ave'})).toBeVisible();
 });
+
+test('members can cancel deletion or permanently close their own account',async({page})=>{
+ const password='ForTestingOnly123!';
+ const r=await page.request.post('/api/register',{data:{displayName:'Deletion test',email:'remove-'+Date.now()+Math.random()+'@example.test',password,adultConfirmed:true}});
+ expect(r.status()).toBe(201);
+ await page.goto('/account.html');
+ await page.locator('#privacy summary').click();
+ await page.locator('#keep-account').click();
+ await expect(page.locator('#erase-account')).toBeHidden();
+ await page.locator('#privacy summary').click();
+ await page.locator('#erase-password').fill(password);
+ await page.locator('#erase-confirm').fill('DELETE');
+ await page.locator('#erase-account button[type=submit]').click();
+ await expect(page).toHaveURL(/#deleted$/);
+ await expect(page.locator('#status')).toContainText('Account deleted');
+ expect((await page.request.get('/api/me')).status()).toBe(401);
+});
