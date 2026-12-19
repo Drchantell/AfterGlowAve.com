@@ -37,7 +37,7 @@ function limited(req){
  const ip=req.socket.remoteAddress||'unknown',route=String(req.url||'').split('?')[0],now=Date.now();
  // Separate sensitive auth attempts from harmless page-data and room-status polling.
  // Avoid one busy shared IP disabling unrelated pages or all members in a lobby.
- const bucket=['/api/login','/api/register'].includes(route)?route:
+ const bucket=['/api/login','/api/register','/api/account'].includes(route)?route:
   ['/api/table','/api/rooms','/api/video/call','/api/video/events'].includes(route)?'realtime-poll':
   route==='/api/video/signal'?'video-signal':
   ['GET','HEAD'].includes(req.method)&&['/api/me','/api/cities','/api/saved-cities','/api/billing/config','/api/billing/me','/api/video/config'].includes(route)?'account-reads':'other';
@@ -83,6 +83,32 @@ const actual=Buffer.from(pass(typeof b.password==='string'?b.password:'',p?.salt
 const expected=Buffer.from(p?.pass_hash||'00'.repeat(64),'hex');
 if(!p||!crypto.timingSafeEqual(actual,expected))return error(res,401,'Invalid email or password');
 return reply(res,200,{member:plain(p)},begin(res,p));}
+if(route==='/api/account'&&method==='DELETE'){
+ const body=await parse(req),user=member(req);
+ if(!user)return error(res,401,'Sign in first');
+ if(body.confirm!=='DELETE'||typeof body.password!=='string'||body.password.length>128)
+  return error(res,400,'Enter your password and type DELETE.');
+ const auth=db.prepare('SELECT salt,pass_hash FROM members WHERE id=?').get(user.id);
+ if(!crypto.timingSafeEqual(Buffer.from(pass(body.password,auth.salt),'hex'),Buffer.from(auth.pass_hash,'hex')))
+  return error(res,403,'Incorrect password.');
+ const id=user.id;
+ if(db.prepare("SELECT 1 FROM subscriptions WHERE member_id=? AND status NOT IN ('CANCELLED','EXPIRED')").get(id))
+  return error(res,409,'Cancel your subscription in Membership & billing and verify its status before deleting. Check PayPal for any pending agreement.');
+ const calls=db.prepare('SELECT id FROM video_calls WHERE host_id=? OR guest_id=?').all(id,id);
+ db.exec('BEGIN IMMEDIATE');
+ try{
+  for(const name of ['sessions','saved_cities','member_looks','room_tickets'])
+   db.prepare('DELETE FROM '+name+' WHERE member_id=?').run(id);
+  db.prepare('DELETE FROM private_games WHERE host=? OR guest=?').run(id,id);
+  db.prepare('DELETE FROM video_calls WHERE host_id=? OR guest_id=?').run(id,id);
+  // Keep the internal key for safety reports, blocks and financial history.
+  // No valid login can match this marker. SQLite cannot reassign the ID.
+  db.prepare("UPDATE members SET email='deleted:'||id,display_name='Deleted member',salt='',pass_hash='',created=0 WHERE id=?").run(id);
+  db.exec('COMMIT');
+ }catch(e){db.exec('ROLLBACK');throw e;}
+ for(const row of calls)video.clearEvents(row.id);
+ return reply(res,200,{deleted:true},{'Set-Cookie':cookie('',0)});
+}
 if(route==='/api/logout'&&method==='POST'){const p=member(req);if(p)rooms.releaseUser(p.id);const t=token(req);if(/^[0-9a-f]{64}$/.test(t))db.prepare('DELETE FROM sessions WHERE token_hash=?').run(hash(t));return reply(res,200,{ok:true},{'Set-Cookie':cookie('',0)});}
 if(route==='/api/me'&&method==='GET'){const p=member(req);return p?reply(res,200,{member:plain(p)}):error(res,401,'Sign in first');}
 if(route==='/api/cities'&&method==='GET')return reply(res,200,{cities:CITIES});

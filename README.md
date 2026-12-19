@@ -66,7 +66,7 @@ PORT=3000
 
 Use the actual final domain and filesystem path from your host; do not copy the example path blindly. Put the Node service behind a properly configured HTTPS reverse proxy. Set up backups and restricted administrative access to stored safety reports. Review rate-limiting and abuse prevention for multi-instance deployments. Obtain an external security review before collecting real user data.
 
-Additional production requirements: verified adult access/age safeguards, email verification, password reset, account deletion/data export, privacy policy and terms, consent and blocking/reporting workflows, active moderation and escalation, payments with verified server-side webhooks, video service and permissions, end-to-end automated browser tests, and app-store compliance review.
+Additional production requirements: verified adult access/age safeguards, email verification, password reset, data export, privacy policy and terms, consent and blocking/reporting workflows, active moderation and escalation, payments with verified server-side webhooks, video service and permissions, end-to-end automated browser tests, and app-store compliance review.
 
 ## Files
 

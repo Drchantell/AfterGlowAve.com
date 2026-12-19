@@ -239,6 +239,6 @@ function createVideoService({db,member,parse,reply,error,tierOf,verifiedVideoTie
    }
    return error(res,404,'Video route not found');
  }
- return {handle,publicConfig,canVideo};
+ return {handle,publicConfig,canVideo,clearEvents:id=>eventBuffer.delete(id)};
 }
 module.exports={createVideoService};

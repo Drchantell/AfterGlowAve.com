@@ -287,7 +287,7 @@ async function poll(){
    await createOfferIfReady();
   }
  }catch(e){
-  if(e.status===404){callSay('This private room is unavailable. Please create a new invitation.');cleanLocal();clearInterval(pollTimer);pollTimer=null;}
+  if([401,403,404].includes(e.status)){callSay('The session or date has ended. Sign in to start a new invitation.');cleanLocal();setCallId(null);clearInterval(pollTimer);pollTimer=null;}
   else callSay('Connection to the video service was interrupted: '+e.message);
  }finally{polling=false;}
 }
