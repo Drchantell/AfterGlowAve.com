@@ -51,7 +51,7 @@ function games(cityId) {
 export const membershipPlans = {
   free: {name:"Free", monthly:0, yearly:0, looks:1},
   plus: {name:"Plus", monthly:5.99, yearly:59.99, looks:10},
-  vip: {name:"AGA VIP", monthly:44.99, yearly:null, looks:Infinity}
+  vip: {name:"AGA VIP", monthly:14.99, yearly:null, looks:Infinity}
 };
 function readLocal(key,fallback) {
   try {return JSON.parse(localStorage.getItem("afterglow-"+key)) ?? fallback;} catch {return fallback;}
@@ -164,7 +164,7 @@ export function membershipPanel() {
       "Log in or create an account to subscribe.")}</p>
     <div class="actions">${["monthly","yearly"].map(c=>selectButton(c==="monthly"?"Monthly":"Yearly","cycle",c,cycle===c)).join("")}</div>
     <div class="duo-grid membership-grid">${plans}</div>
-    <p>Membership includes the outfit-like allowance shown above. Real two-way private video-date code is implemented, but it only unlocks after verified membership and secure relay configuration. Contact exchange and public paid video access still need activation and testing. Payments are processed by PayPal when checkout is enabled.</p>
+    <p>Membership includes the outfit-like allowance shown above. Free members get a 60-second live video demo; Plus and VIP can access full-length video dates when verified membership and a secure relay are configured. Live video and paid benefits still require production activation and testing. Payments are processed by PayPal when checkout is enabled.</p>
     <p><a href="../account.html">Manage membership and cancellation</a></p></div>`;
 }
 
