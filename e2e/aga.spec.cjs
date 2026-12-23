@@ -71,6 +71,9 @@ test('member registration, saved cities, reports and sign-out work through UI', 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Create an account' })).toBeVisible();
   await page.locator('#login-email').fill(email);
+  await page.locator('#login-password').fill('WrongTestPassword123!');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.locator('#login-result')).toContainText('Invalid email or password');
   await page.locator('#login-password').fill('BrowserTestPassword123!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Welcome, Browser Test' })).toBeVisible();
