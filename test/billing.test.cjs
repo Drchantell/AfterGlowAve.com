@@ -18,7 +18,8 @@ test('PayPal sandbox checkout never grants access until a verified paid subscrip
   Object.assign(process.env,env);
   const originalFetch=global.fetch;
   let remoteStatus='APPROVAL_PENDING',paid=false,cancelled=false,verification='FAILURE',nextId='I-SANDBOX1';
-  const matchPlan=id=>id==='P-PLUSMONTH'?{amount:'5.99',frequency:'MONTH'}:id==='P-PLUSYEAR'?{amount:'59.99',frequency:'YEAR'}:{amount:'44.99',frequency:'MONTH'};
+  let vipAmount='14.99';
+  const matchPlan=id=>id==='P-PLUSMONTH'?{amount:'5.99',frequency:'MONTH'}:id==='P-PLUSYEAR'?{amount:'59.99',frequency:'YEAR'}:{amount:vipAmount,frequency:'MONTH'};
   global.fetch=async(input,options={})=>{
     const url=new URL(input),method=options.method||'GET';
     const ok=(payload,status=200)=>new Response(JSON.stringify(payload),{status,headers:{'Content-Type':'application/json'}});
@@ -52,7 +53,11 @@ test('PayPal sandbox checkout never grants access until a verified paid subscrip
     const billing=createBilling({db,member,parse,reply,error});
     assert.equal(billing.ready,true);
     assert.equal((await billing.verifyConfiguration()).ok,true);
-    assert.equal(billing.publicConfig().plans.vip_monthly.amount,'44.99');
+    assert.equal(billing.publicConfig().plans.vip_monthly.amount,'14.99');
+    vipAmount='44.99'; // A legacy PayPal plan must not be used at the new displayed price.
+    assert.equal((await billing.verifyConfiguration()).ok,false);
+    vipAmount='14.99';
+    assert.equal((await billing.verifyConfiguration()).ok,true);
     const call=(route,method='GET',data={},user=1,headers={})=>billing.handle({method,data,user,headers},null,new URL('https://example.test'+route));
     assert.equal((await call('/api/billing/checkout','POST',{planKey:'not-a-plan'})).status,400);
     assert.equal((await call('/api/billing/me')).data.tier,'free');
