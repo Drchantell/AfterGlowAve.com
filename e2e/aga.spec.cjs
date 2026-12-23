@@ -46,6 +46,10 @@ test('member registration, saved cities, reports and sign-out work through UI', 
   await page.getByLabel('Display name').fill('Browser Test');
   await page.locator('#reg-email').fill(email);
   await page.locator('#reg-password').fill('BrowserTestPassword123!');
+  await page.locator('#reg-country').selectOption('United States');
+  await page.locator('#reg-region').selectOption('North Carolina');
+  await page.locator('#reg-interest-city').selectOption('Charlotte');
+  await page.locator('#reg-add-interest').click();
   await page.getByLabel(/I confirm I am 18/).check();
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Welcome, Browser Test' })).toBeVisible();
@@ -114,6 +118,10 @@ test('login and join links are present, and room reservation works for a signed-
   await page.getByLabel('Display name').fill('Room UI Tester');
   await page.locator('#reg-email').fill(email);
   await page.locator('#reg-password').fill('RoomUITestPassword1234!');
+  await page.locator('#reg-country').selectOption('United States');
+  await page.locator('#reg-region').selectOption('North Carolina');
+  await page.locator('#reg-interest-city').selectOption('Charlotte');
+  await page.locator('#reg-add-interest').click();
   await page.getByLabel(/I confirm I am 18/).check();
   await page.getByRole('button',{name:'Create account'}).click();
   await expect(page.getByRole('heading',{name:'Welcome, Room UI Tester'})).toBeVisible();
@@ -179,6 +187,10 @@ test('signed-in city favorites persist into the account dashboard', async ({page
   await page.locator('#reg-name').fill('Saved City QA');
   await page.locator('#reg-email').fill(email);
   await page.locator('#reg-password').fill('SecureSavedCityPassword123!');
+  await page.locator('#reg-country').selectOption('United States');
+  await page.locator('#reg-region').selectOption('North Carolina');
+  await page.locator('#reg-interest-city').selectOption('Charlotte');
+  await page.locator('#reg-add-interest').click();
   await page.getByLabel(/I confirm I am 18/).check();
   await page.getByRole('button',{name:'Create account'}).click();
   await expect(page.locator('#welcome')).toContainText('Saved City QA');
@@ -228,7 +240,7 @@ test('two authenticated adults mutually accept and connect a real private WebRTC
  try{
   const unique=Date.now()+'-'+Math.random().toString(36).slice(2);
   const register=async(context,name,email)=>{
-   const r=await context.request.post(origin+'/api/register',{data:{displayName:name,email,password:'ThisIsAnExtraLongTestPassword123!',adultConfirmed:true}});
+   const r=await context.request.post(origin+'/api/register',{data:{displayName:name,email,password:'ThisIsAnExtraLongTestPassword123!',adultConfirmed:true,interests:[{country:'United States',region:'North Carolina',city:'Charlotte'}]}});
    expect(r.status()).toBe(201);
   };
   await register(hostContext,'Video Host','video-host-'+unique+'@example.test');
@@ -296,7 +308,7 @@ test('AGA logo, Cha’Rue attribution and app icons load throughout the web app'
 
 test('members can cancel deletion or permanently close their own account',async({page})=>{
  const password='ForTestingOnly123!';
- const r=await page.request.post('/api/register',{data:{displayName:'Deletion test',email:'remove-'+Date.now()+Math.random()+'@example.test',password,adultConfirmed:true}});
+ const r=await page.request.post('/api/register',{data:{displayName:'Deletion test',email:'remove-'+Date.now()+Math.random()+'@example.test',password,adultConfirmed:true,interests:[{country:'United States',region:'North Carolina',city:'Charlotte'}]}});
  expect(r.status()).toBe(201);
  await page.goto('/account.html');
  await page.locator('#privacy summary').click();
