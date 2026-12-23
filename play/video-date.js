@@ -6,7 +6,7 @@ const terminal=new Set(['ended','expired','declined']);
 let config=null,callId=null,inviteCode=null,me=null,session=null;
 let stream=null,peer=null,offerSent=false,polling=false,lastEvent=0,pollTimer=null;
 let callStartedAt=0,clockTimer=null,pendingCandidates=[],stopping=false;
-let mediaStarting=false,connectionEstablished=false;
+let mediaStarting=false,connectionEstablished=false,connectedReported=false,demoDeadline=0,demoConnectDeadline=0;
 
 const say=(msg)=>{notice.textContent=msg||'';};
 const callSay=msg=>{callStatus.textContent=msg;};
@@ -36,16 +36,29 @@ function cleanLocal(){
  el('toggle-mic').disabled=true;el('toggle-camera').disabled=true;
  el('start-media').disabled=false;
  el('start-media').textContent='Turn on camera & microphone';
- pendingCandidates=[];offerSent=false;mediaStarting=false;connectionEstablished=false;
+ pendingCandidates=[];offerSent=false;mediaStarting=false;connectionEstablished=false;connectedReported=false;demoDeadline=0;demoConnectDeadline=0;
  clearInterval(clockTimer);clockTimer=null;callStartedAt=0;el('call-clock').textContent='00:00';
 }
 function runClock(){
  if(clockTimer)return;
  callStartedAt=Date.now();
- clockTimer=setInterval(()=>{
-  const t=Math.floor((Date.now()-callStartedAt)/1000);
+ const tick=()=>{
+  const demo=Boolean(session?.demo);
+  const t=demo?(demoDeadline?Math.max(0,Math.ceil((demoDeadline-Date.now())/1000)):60):Math.floor((Date.now()-callStartedAt)/1000);
   el('call-clock').textContent=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
- },1000);
+  if(demo&&((demoDeadline&&t===0)||(!demoDeadline&&demoConnectDeadline&&Date.now()>=demoConnectDeadline))&&session?.status==='approved'){
+    const ended={...session,status:'expired'};
+    update(ended); // stop both tracks and close peer even if polling is interrupted
+    send('end',{}).catch(()=>{});
+  }
+ };
+ clockTimer=setInterval(tick,250);tick();
+}
+async function reportConnected(){
+ if(connectedReported||!connectionEstablished||!session?.demo||session.status!=='approved')return;
+ connectedReported=true;const id=callId;
+ try{const row=await send('connected',{});if(callId===id)update(row);}
+ catch(e){connectedReported=false;if([401,403,404,409].includes(e.status))await poll();}
 }
 function setCallId(id){
  callId=id;
@@ -144,7 +157,15 @@ el('checkout').onclick=async()=>{
 };
 
 function update(row){
+ if(session?.callId===row.callId&&terminal.has(session.status)&&!terminal.has(row.status))return;
  session=row;
+ el('demo-label').hidden=!row.demo;
+ el('call-clock').setAttribute('aria-label',row.demo?'Time remaining in free video demo':'Elapsed call time');
+ if(row.demo&&row.status==='approved'&&row.demoEndsAt){
+  demoDeadline=Date.now()+Math.max(0,row.demoEndsAt-row.serverNow);runClock();
+ }else if(row.demo&&row.status==='approved'&&row.demoConnectBy){
+  demoConnectDeadline=Date.now()+Math.max(0,row.demoConnectBy-row.serverNow);runClock();
+ }else if(row.demo&&!clockTimer)el('call-clock').textContent='01:00';
  el('together').hidden=!row.date;
  if(row.date)showDate(row);
  if(!callId||row.callId!==callId)return;
@@ -175,7 +196,7 @@ function update(row){
   clearInterval(pollTimer);pollTimer=null;
   el('start-media').disabled=true;el('create-invite').disabled=!(config?.eligible);
   el('join-invite').disabled=!(config?.eligible);
-  callSay(row.status==='expired'?'This invitation expired. Create a new one.':
+  callSay(row.status==='expired'?(row.demo?(row.demoStartedAt?'Your free 60-second video demo is complete.':'Your demo invitation or connection expired. Try again.'):'This invitation expired. Create a new one.'):
     row.status==='declined'?'The invitation was declined. No cameras connected.':'The video date has ended.');
  }
 }
@@ -219,7 +240,7 @@ function connectPeer(){
  peer.onconnectionstatechange=()=>{
   const phase=peer?.connectionState;
   if(phase==='connected'){
-   connectionEstablished=true;runClock();callSay('Connected! You can see and hear each other live.');
+   connectionEstablished=true;runClock();callSay('Connected! You can see and hear each other live.');reportConnected();
   }else if(phase==='failed'){
    connectionEstablished=false;callSay('The video connection failed. Check the network or TURN relay configuration, then end and try a new invite.');
   }else if(phase==='disconnected'){
@@ -285,6 +306,7 @@ async function poll(){
   if(row.status==='approved'&&stream){
    await readEvents();
    await createOfferIfReady();
+   await reportConnected();
   }
  }catch(e){
   if([401,403,404].includes(e.status)){callSay('The session or date has ended. Sign in to start a new invitation.');cleanLocal();setCallId(null);clearInterval(pollTimer);pollTimer=null;}
@@ -355,7 +377,7 @@ function toggleTrack(kind){
 async function createInvite(){
  el('create-invite').disabled=true;
  try{
-  const row=await api('/api/video/create','POST',{});
+  const row=await api('/api/video/create','POST',{mode:config?.mode==='demo'?'demo':'full'});
   showInvite(row.inviteCode);
   await openCall(row);
   say('Private invitation ready. Share the link with the person you choose.');
@@ -446,6 +468,7 @@ window.addEventListener('pagehide',stopOnExit);
   me=user.member;
   config=await api('/api/video/config');
   status.textContent='Signed in as '+me.displayName+'. '+config.message;
+  el('create-invite').textContent=config.mode==='demo'?'Start free 1-minute video demo':'Create private invite';
   el('create-invite').disabled=!config.eligible;
   el('join-invite').disabled=!config.eligible;
   const incoming=new URLSearchParams(location.search).get('invite');
