@@ -54,7 +54,7 @@ test('member registration, saved cities, reports and sign-out work through UI', 
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Welcome, Browser Test' })).toBeVisible();
   await page.getByLabel('Choose a city').selectOption('Charlotte');
-  await page.getByRole('button', { name: 'Save city' }).click();
+  await page.getByRole('button', { name: 'Save city', exact: true }).click();
   await expect(page.locator('#saved-list')).toContainText('Charlotte');
   await page.getByLabel('Category').selectOption('spam');
   await page.getByLabel('Details').fill('Automated test report for UI verification');
