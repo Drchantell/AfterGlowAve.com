@@ -68,7 +68,7 @@ test('private video date requires two signed-in members, host approval, readines
  }
 });
 
-test('public video access refuses Free members and deployments without private TURN',()=>{
+test('private relay is required; free and mixed-tier dates receive a non-resettable sixty-second demo',async()=>{
  const previous={node:process.env.NODE_ENV,pilot:process.env.AGA_VIDEO_PILOT,urls:process.env.VIDEO_TURN_URLS,secret:process.env.VIDEO_TURN_SHARED_SECRET};
  process.env.NODE_ENV='production';process.env.AGA_VIDEO_PILOT='true';
  delete process.env.VIDEO_TURN_URLS;delete process.env.VIDEO_TURN_SHARED_SECRET;
@@ -76,7 +76,7 @@ test('public video access refuses Free members and deployments without private T
  try{
   db.exec("PRAGMA foreign_keys=ON;CREATE TABLE members(id INTEGER PRIMARY KEY,display_name TEXT NOT NULL);INSERT INTO members VALUES(1,'Verified'),(2,'Free');");
   const args={db,member:req=>req.user,parse:async req=>req.data||{},reply:(_r,status,data)=>({status,data}),
-    error:(_r,status,message)=>({status,data:{error:message}}),tierOf:id=>id===1?'plus':'free'};
+    error:(_r,status,message)=>({status,data:{error:message}}),tierOf:id=>id===1?'plus':'free',verifiedVideoTier:async id=>id===1?'plus':'free'};
   const noTurn=createVideoService(args);
   assert.equal(noTurn.publicConfig({id:1}).eligible,false);
   assert.equal(noTurn.publicConfig({id:2}).eligible,false);
@@ -84,9 +84,34 @@ test('public video access refuses Free members and deployments without private T
   process.env.VIDEO_TURN_SHARED_SECRET='very-long-test-shared-secret-used-only-here';
   const production=createVideoService(args);
   assert.equal(production.publicConfig({id:1}).eligible,true);
-  assert.equal(production.publicConfig({id:2}).eligible,false);
+  assert.equal(production.publicConfig({id:2}).eligible,true);
   assert.equal(production.publicConfig({id:1}).iceTransportPolicy,'relay');
   assert.equal(production.publicConfig({id:1}).iceServers[0].urls[0],'turns:turn.example.test:5349');
+  const act=(route,method='GET',data={},id=1)=>production.handle({user:{id},method,data},null,new URL('https://aga.example'+route));
+  const config=await act('/api/video/config','GET',{},2);
+  assert.equal(config.data.mode,'demo');
+  const created=await act('/api/video/create','POST',{},1);
+  assert.equal(created.data.demo,false);
+  const callId=created.data.callId;
+  const joined=await act('/api/video/join','POST',{code:created.data.inviteCode},2);
+  assert.equal(joined.data.demo,true);
+  assert.equal((await act('/api/video/accept','POST',{callId})).data.demo,true);
+  assert.equal((await act('/api/video/connected','POST',{callId})).status,409);
+  await act('/api/video/ready','POST',{callId,ready:true},1);
+  const ready=await act('/api/video/ready','POST',{callId,ready:true},2);
+  assert.ok(ready.data.demoConnectBy>ready.data.serverNow);
+  assert.equal((await act('/api/video/connected','POST',{callId},1)).data.demoStartedAt,null);
+  const live=await act('/api/video/connected','POST',{callId},2);
+  assert.ok(live.data.demoStartedAt);
+  assert.equal(live.data.demoEndsAt-live.data.demoStartedAt,60000);
+  assert.equal(live.data.expiresAt,live.data.demoEndsAt);
+  const again=await act('/api/video/connected','POST',{callId},1);
+  assert.equal(again.data.demoEndsAt,live.data.demoEndsAt);
+  assert.equal((await act('/api/video/date','POST',{callId,action:'order'},2)).status,403);
+  db.prepare('UPDATE video_calls SET expires_at=? WHERE id=?').run(Date.now()-1,callId);
+  assert.equal((await act('/api/video/call?callId='+callId,'GET',{},2)).data.status,'expired');
+  assert.equal((await act('/api/video/events?callId='+callId,'GET',{},2)).status,409);
+  assert.equal((await act('/api/video/create','POST',{},2)).data.demo,true);
  }finally{
   db.close();for(const [name,key] of Object.entries({node:'NODE_ENV',pilot:'AGA_VIDEO_PILOT',urls:'VIDEO_TURN_URLS',secret:'VIDEO_TURN_SHARED_SECRET'})){
    const val=previous[name];if(val===undefined)delete process.env[key];else process.env[key]=val;
