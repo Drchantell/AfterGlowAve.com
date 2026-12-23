@@ -142,7 +142,7 @@ export function membershipPanel() {
     const planKey=key==="plus"?(yearly?"plus_yearly":"plus_monthly"):"vip_monthly";
     const price=yearly?p.yearly:p.monthly;
     const unit=yearly?"year":"month";
-    const saved=key==="free"?"1 saved look":key==="vip"?"All available saved looks":"10 saved looks";
+    const saved=key==="free"?"1 like":key==="vip"?"Likes for all available outfits":"10 likes";
     const benefits=saved+" · Current club floors and games";
     const buttonContent=key==="free"?'<a class="button button-primary" href="../account.html#register">Join Free</a>':
       !memberLoggedIn?'<a class="button button-primary" href="../account.html#login">Log in to subscribe</a>':
@@ -164,7 +164,7 @@ export function membershipPanel() {
       "Log in or create an account to subscribe.")}</p>
     <div class="actions">${["monthly","yearly"].map(c=>selectButton(c==="monthly"?"Monthly":"Yearly","cycle",c,cycle===c)).join("")}</div>
     <div class="duo-grid membership-grid">${plans}</div>
-    <p>Subscriptions unlock the saved-outfit allowance shown above. Real two-way private video-date code is implemented, but it only unlocks after verified membership and secure relay configuration. Contact exchange and public paid video access still need activation and testing. Payments are processed by PayPal when checkout is enabled.</p>
+    <p>Membership includes the outfit-like allowance shown above. Real two-way private video-date code is implemented, but it only unlocks after verified membership and secure relay configuration. Contact exchange and public paid video access still need activation and testing. Payments are processed by PayPal when checkout is enabled.</p>
     <p><a href="../account.html">Manage membership and cancellation</a></p></div>`;
 }
 
@@ -174,8 +174,8 @@ function selectButton(label,id,v,selected) {
 function closet() {
   const look=looks[worn];
   return `<article class="play-stage"><div class="garment ${look.cut}" style="--fabric:${look.color}" aria-hidden="true"></div><h2>${look.name}</h2><p>Choose an outfit to wear around the club.</p><div class="actions">${looks.map((l,i)=>selectButton(l.name,"wear",i,i===worn)).join("")}</div>
-  ${action(savedLooks.includes(worn)?"Remove saved look":"Save this look","save-look")}<p role="status">${closetNote || (memberLoggedIn?"Saved to your account: ":"Sign in to save outfits · ")+savedLooks.length+" / "+(membershipPlans[tier].looks===Infinity?"all available":membershipPlans[tier].looks)}</p>
-  ${savedLooks.length?`<div><p class="eyebrow">SAVED LOOKS</p><div class="actions">${savedLooks.map(i=>action(looks[i].name,"wear",i)).join("")}</div></div>`:""}<a class="text-link" href="#plus">Membership options →</a></article>`;
+  ${action(savedLooks.includes(worn)?"Unlike this look":"Like this look","save-look")}<p role="status">${closetNote || (memberLoggedIn?"Likes: ":"Sign in to like outfits · ")+savedLooks.length+" / "+(membershipPlans[tier].looks===Infinity?"all available":membershipPlans[tier].looks)}</p>
+  ${savedLooks.length?`<div><p class="eyebrow">LIKES</p><div class="actions">${savedLooks.map(i=>action(looks[i].name,"wear",i)).join("")}</div></div>`:""}<a class="text-link" href="#plus">Membership options →</a></article>`;
 }
 const drinks=["Blackberry fizz","Ginger lime spritz","Sparkling water"];
 function bar(cityId,city) {
@@ -195,7 +195,7 @@ export async function clubAction(id,value,cityId) {
   if (id==="cycle" && ["monthly","yearly"].includes(value)) { cycle=value; saveLocal("cycle",cycle); return; }
   if (id==="wear" && validLook(i)) {worn=i; saveLocal("worn",i); closetNote="Wearing "+looks[i].name+"."; return;}
   if (id==="save-look") {
-    if(!memberLoggedIn){closetNote="Log in or join now to save an outfit to your account.";return;}
+    if(!memberLoggedIn){closetNote="Log in or join now to like an outfit.";return;}
     const remove=savedLooks.includes(worn);
     try{
       const response=await fetch("/api/looks",{method:remove?"DELETE":"POST",credentials:"same-origin",
@@ -203,7 +203,7 @@ export async function clubAction(id,value,cityId) {
       const data=await response.json();
       if(!response.ok)throw Error(data.error||"Unable to save outfit");
       savedLooks=Array.isArray(data.looks)?data.looks.filter(validLook):[];
-      closetNote=remove?"Outfit removed from your account.":"Outfit saved to your account.";
+      closetNote=remove?"Outfit unliked.":"Outfit liked.";
     }catch(e){closetNote=e.message||"Outfit service unavailable";}
     return;
   }
