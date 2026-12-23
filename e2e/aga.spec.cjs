@@ -22,7 +22,8 @@ test('city filtering and search update live results', async ({ page }) => {
   await expect(page.locator('#results li')).toHaveCount(1);
   await expect(page.locator('#results li')).toContainText('Charlotte');
   await page.getByPlaceholder('Search by city or state').fill('nowhere-fake');
-  await expect(page.getByText('No matching locations.')).toBeVisible();
+  await expect(page.locator('#count')).toHaveText('No matching locations.');
+  await expect(page.locator('#results li')).toHaveCount(0);
 });
 
 test('arcade buttons support two player wins, reset and dice', async ({ page }) => {
