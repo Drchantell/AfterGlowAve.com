@@ -9,7 +9,7 @@ const crypto=require('node:crypto');
 const CATALOG=Object.freeze({
   plus_monthly:{tier:'plus',cycle:'monthly',cents:599,interval:'MONTH',env:'PAYPAL_PLUS_MONTHLY_PLAN_ID'},
   plus_yearly:{tier:'plus',cycle:'yearly',cents:5999,interval:'YEAR',env:'PAYPAL_PLUS_YEARLY_PLAN_ID'},
-  vip_monthly:{tier:'vip',cycle:'monthly',cents:4499,interval:'MONTH',env:'PAYPAL_VIP_MONTHLY_PLAN_ID'}
+  vip_monthly:{tier:'vip',cycle:'monthly',cents:1499,interval:'MONTH',env:'PAYPAL_VIP_MONTHLY_PLAN_ID'}
 });
 const LOOK_CAP=Object.freeze({free:1,plus:10,vip:99999});
 const checkedId=id=>typeof id==='string'&&/^[A-Za-z0-9-]{6,100}$/.test(id);
