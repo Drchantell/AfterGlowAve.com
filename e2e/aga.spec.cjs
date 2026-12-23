@@ -89,7 +89,7 @@ test('responsive layouts fit narrow phones, tablets and wide desktop screens', a
 test('verified subscription pricing and straight community have working links and correct limits',async({page})=>{
   await page.goto('/play/index.html#plus');
   await expect(page.getByText('$5.99 / month')).toBeVisible();
-  await expect(page.getByText('$44.99 / month')).toBeVisible();
+  await expect(page.getByText('$14.99 / month')).toBeVisible();
   await expect(page.getByText('10 likes', {exact:false})).toBeVisible();
   await expect(page.getByText('Likes for all available outfits', {exact:false})).toBeVisible();
   await page.getByRole('button',{name:'Yearly'}).click();
