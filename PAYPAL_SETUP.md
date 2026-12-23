@@ -9,7 +9,9 @@
 | Free | $0 | None |
 | Plus Monthly | $5.99/month | PAYPAL_PLUS_MONTHLY_PLAN_ID |
 | Plus Annual | $59.99/year | PAYPAL_PLUS_YEARLY_PLAN_ID |
-| VIP Monthly | $44.99/month | PAYPAL_VIP_MONTHLY_PLAN_ID |
+| VIP Monthly | $14.99/month | PAYPAL_VIP_MONTHLY_PLAN_ID |
+
+Charlotte pilot pricing: Plus remains $5.99 monthly and $59.99 annually; VIP is reduced to $14.99 monthly. Configure a new matching VIP plan before enabling checkout. Do not change the price of existing subscriptions automatically; if any old VIP subscriptions exist, reconcile and migrate them with member consent before cutover. The server rejects mismatched PayPal plans.
 
 Server-backed saved-outfit allowances are implemented: Free 1, Plus 10, VIP all available outfits (currently 14). Two-person WebRTC video code exists and passed simulated-browser tests, but production calls are **not** verified or activated without TURN, real mobile/network tests, moderation, and eligible paid subscriptions. Mutual contact exchange and shared multiplayer are not yet implemented. **Do not advertise these missing or unverified features as active paid benefits.**
 
@@ -44,7 +46,7 @@ PAYPAL_CLIENT_SECRET=(live REST app secret)
 PAYPAL_WEBHOOK_ID=(live webhook ID)
 PAYPAL_PLUS_MONTHLY_PLAN_ID=(live $5.99/month plan)
 PAYPAL_PLUS_YEARLY_PLAN_ID=(live $59.99/year plan)
-PAYPAL_VIP_MONTHLY_PLAN_ID=(live $44.99/month plan)
+PAYPAL_VIP_MONTHLY_PLAN_ID=(live $14.99/month plan)
 PUBLIC_ORIGIN=https://afterglowave.com
 ENABLE_PAYPAL_SUBSCRIPTIONS=true
 APPROVE_LIVE_BILLING=true
