@@ -71,3 +71,28 @@ test('Private game requires both members, version checks and an active call when
  assert.equal((await play(2,'sync')).status,403);
  db.close();
 });
+test('Word Rush awards the first correct claim once and rejects stale rounds',()=>{
+ const s=rules.create(4),round=s.round;
+ let win;
+ for(let from=0;from<49&&!win;from++)for(let id=0;id<49;id++){
+  const b={from,id,round};
+  win=rules.move(4,s,b,1);
+  if(win){
+   assert.deepEqual(win.score,[0,1]);
+   assert.equal(rules.move(4,win,b,0),undefined);
+   assert.equal(rules.move(4,s,{...b,round:'old'},0),undefined);
+   break;
+  }
+ }
+ assert.ok(win);
+});
+test('Shared sudoku hides answers and accepts distinct contributions',()=>{
+ let s=rules.create(6);
+ assert.equal(rules.view(6,s,0).answer,undefined);
+ for(const cell of [1,2]){
+  const b={cell,id:s.answer[cell],round:s.round};
+  s=rules.move(6,s,b,cell%2);
+  assert.equal(s.values[cell],b.id);
+  assert.equal(rules.move(6,s,b,0),undefined);
+ }
+});

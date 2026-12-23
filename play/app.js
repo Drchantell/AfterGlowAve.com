@@ -286,7 +286,7 @@ function homeView() {
       <p>Explore music styles across countries, states, and cities, alongside places to play and connect.</p>
     </div>
     <div class="city-grid featured-destinations">${cityCards(true)}</div>
-    <details class="destination-directory"><summary>Browse nightlife by country</summary>
+    <details class="destination-directory"><summary>Browse nightlife by country</summary><p><a class="text-link" href="../cities.html">Worldwide directory · Search all cities and regions →</a></p>
     <div class="location-fields">
       <label>Country<select id="directory-country" aria-controls="directory-region city-grid"><option value="">All countries</option>${options(countries)}</select></label>
       <label>State or region<select id="directory-region" aria-controls="city-grid" disabled><option value="">Choose a country first</option></select></label>

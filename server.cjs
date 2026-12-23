@@ -68,7 +68,7 @@ const route=url.pathname,method=req.method;
 if(route==='/api/health'&&method==='GET')return reply(res,200,{ok:true,service:'AGA'});
 if(limited(req))return error(res,429,'Too many requests');
 if(!['GET','HEAD'].includes(method)&&req.headers.origin&&req.headers.origin!==(process.env.PUBLIC_ORIGIN||((PROD?'https':'http')+'://'+req.headers.host)))return error(res,403,'Origin not allowed');
-if(route==='/api/table')return tables(req,res);
+if(route==='/api/table'||route==='/api/table/updates')return tables(req,res);
 if(route==='/api/rooms'||route.startsWith('/api/rooms/'))return rooms.handle(req,res,url);
 if(route.startsWith('/api/billing/')||route==='/api/looks')return billing.handle(req,res,url);
 if(route.startsWith('/api/video/'))return video.handle(req,res,url);

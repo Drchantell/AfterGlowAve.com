@@ -16,12 +16,37 @@ li{padding:clamp(18px,2vw,26px);font-size:1.08rem}
 @media(max-width:600px){header{text-align:center}.aga-page-logo{width:clamp(155px,55vw,240px)!important}ul{grid-template-columns:1fr}}
 
  .auth-links{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center}.auth-links a{display:inline-flex;align-items:center;min-height:48px;padding:8px 12px;border:1px solid #865c9d;border-radius:10px;text-decoration:none}.auth-links a:last-child{background:#74f6e4;color:#12071d;font-weight:800}
-</style><style>.aga-page-logo{display:inline-block;width:clamp(120px,24vw,210px);height:auto;vertical-align:middle;object-fit:contain;filter:drop-shadow(0 0 13px #ee33ad4b)}@media(max-width:500px){.aga-page-logo{width:clamp(96px,28vw,150px)}}</style><link rel="icon" type="image/png" href="play/assets/aga-icon.png"><link rel="apple-touch-icon" href="play/assets/aga-icon.png"></head><body><header><a href="index.html"><img class="aga-page-logo" src="assets/aga-neon.webp" width="680" height="375" alt="AGA logo"> ← AfterGlowAve Home</a><nav class="auth-links"><a href="rooms.html">Rooms</a><a href="play/index.html#straight">Straight Connections</a><a href="account.html#login">Log In</a><a href="account.html#register">Join Now</a></nav></header><main><h1>Explore Cities</h1><p>Browse sample destinations by country and city. Live clubs and room bookings are not connected in this preview.</p><label for="country">Country</label><select id="country"><option value="">All countries</option></select><label for="search">Find a city</label><input id="search" type="search" placeholder="Search by city or state" autocomplete="off"><p id="count" role="status" aria-live="polite"></p><ul id="results"></ul><p id="empty" hidden>No matching locations. Try a different search or country.</p></main><footer class="small">Meet Me on the Ave · AGA City Directory · Created by Cha’Rue LLC</footer><script>
-(()=>{'use strict';const data=[
-['Canada','Ontario','Toronto'],['Canada','Quebec','Montreal'],['France','Île-de-France','Paris'],['Germany','Berlin','Berlin'],['Jamaica','Kingston','Kingston'],['Japan','Tokyo','Tokyo'],['Nigeria','Lagos','Lagos'],['South Korea','Seoul','Seoul'],['United Kingdom','England','London'],['United States','California','Los Angeles'],['United States','Florida','Miami'],['United States','Georgia','Atlanta'],['United States','Illinois','Chicago'],['United States','Nevada','Las Vegas'],['United States','New York','Brooklyn'],['United States','New York','New York City'],['United States','North Carolina','Charlotte'],['United States','Texas','Houston']
-].sort((a,b)=>a[0].localeCompare(b[0])||a[1].localeCompare(b[1])||a[2].localeCompare(b[2]));
-const country=document.getElementById('country'),search=document.getElementById('search'),results=document.getElementById('results');
-[...new Set(data.map(row=>row[0]))].forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;country.append(o);});
-function update(){const term=search.value.trim().toLocaleLowerCase(),matches=data.filter(([c,s,city])=>(!country.value||country.value===c)&&[c,s,city].some(x=>x.toLocaleLowerCase().includes(term)));results.replaceChildren();for(const [c,s,city] of matches){const li=document.createElement('li'),strong=document.createElement('strong'),small=document.createElement('div');strong.textContent=city;small.textContent=s+' · '+c;small.className='small';li.append(strong,small);results.append(li);}document.getElementById('count').textContent=matches.length+' locations shown.';document.getElementById('empty').hidden=matches.length!==0;}
-country.addEventListener('change',update);search.addEventListener('input',update);update();})();
+a{color:#81ffeb}#more{background:#85ffe4;color:#180d27;padding:14px 25px;border:0;border-radius:24px;font-weight:bold}li{overflow-wrap:anywhere}</style><style>.aga-page-logo{display:inline-block;width:clamp(120px,24vw,210px);height:auto;vertical-align:middle;object-fit:contain;filter:drop-shadow(0 0 13px #ee33ad4b)}@media(max-width:500px){.aga-page-logo{width:clamp(96px,28vw,150px)}}</style><link rel="icon" type="image/png" href="play/assets/aga-icon.png"><link rel="apple-touch-icon" href="play/assets/aga-icon.png"></head><body><header><a href="index.html"><img class="aga-page-logo" src="assets/aga-neon.webp" width="680" height="375" alt="AGA logo"> ← AfterGlowAve Home</a><nav class="auth-links"><a href="rooms.html">Rooms</a><a href="play/index.html#straight">Straight Connections</a><a href="account.html#login">Log In</a><a href="account.html#register">Join Now</a></nav></header><main><h1>Explore Cities</h1><p>Browse by country, state or region, then city. <a href="play/index.html#explore">Explore interactive date destinations →</a></p><label for="country">Country</label><select id="country"><option value="">All countries</option></select><label for="region">State, province or region</label><select id="region"></select><label for="search">Find a city</label><input id="search" type="search" placeholder="Search by city or state" autocomplete="off"><p id="count" role="status" aria-live="polite"></p><ul id="results"></ul><p id="empty" hidden>No matching locations. Try a different search or country.</p><button id="more" hidden>Show more cities</button><p class="small">Adapted from <a href="https://simplemaps.com/data/world-cities">SimpleMaps World Cities</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Some locations lack a listed region.</p></main><footer class="small">Meet Me on the Ave · AGA City Directory · Created by Cha’Rue LLC</footer><script src="play/world.js"></script><script>
+(()=>{
+const [country,region,search,list,count,more,empty]=['country','region','search','results','count','more','empty'].map(id=>document.getElementById(id));
+const fold=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+const sorted=obj=>Object.keys(obj).sort((a,b)=>a.localeCompare(b,'en'));
+const countries=sorted(world);
+for(const c of countries)country.add(new Option(c,c));
+let pool=[],matches=[],shown=0;
+function scope(){
+ region.replaceChildren(new Option('All regions',''));
+ region.disabled=!country.value;
+ pool=[];
+ for(const c of country.value?[country.value]:countries)for(const r of sorted(world[c])){
+  if(country.value)region.add(new Option(r,r));
+  for(const name of world[c][r])pool.push({c,r,name,key:fold(name+' '+r+' '+c)});
+ }
+ update();
+}
+function update(){
+ const q=fold(search.value.trim());
+ matches=pool.filter(x=>(!region.value||region.value===x.r)&&x.key.includes(q));
+ list.replaceChildren();shown=0;page();
+}
+function page(){
+ for(const {name,c,r} of matches.slice(shown,shown+60)){
+  const li=document.createElement('li'),title=document.createElement('strong'),sub=document.createElement('div');
+  title.textContent=name;sub.className='small';sub.textContent=r+' · '+c;li.append(title,sub);list.append(li);shown++;
+ }
+ more.hidden=shown>=matches.length;empty.hidden=true;
+ count.textContent=shown?shown+' of '+matches.length+' locations shown.':'No matching locations.';
+}
+country.onchange=scope;region.onchange=update;search.oninput=update;more.onclick=page;scope();
+})();
 </script></body></html>

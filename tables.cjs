@@ -3,10 +3,21 @@ const rules=require('./play/arcade.js');
 const {randomBytes}=require('node:crypto');
 module.exports=function({db,member,parse,reply,error}){
  db.exec('CREATE TABLE IF NOT EXISTS private_games(code TEXT PRIMARY KEY, host INTEGER, guest INTEGER, game INTEGER, position TEXT, version INTEGER, votes INTEGER, expires INTEGER)');
+ const feeds=new Map();
+ function notify(id){for(const stream of feeds.get(id)||[])stream.write('data: refresh\n\n');}
  const ttl=2*3600000;
  return async function(req,res){
   const user=member(req);
   if(!user)return error(res,401,'Sign in before playing online.');
+  if(req.method==='GET'&&req.url==='/api/table/updates'){
+   const streams=feeds.get(user.id)||new Set();
+   if(streams.size>=5)return error(res,429,'Close extra arcade tabs');
+   res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store','X-Accel-Buffering':'no'});
+   streams.add(res);feeds.set(user.id,streams);res.write(': connected\n\n');
+   const beat=setInterval(()=>{if(member(req)?.id!==user.id)return res.end();res.write(': ping\n\n');},20000);
+   res.on('close',()=>{clearInterval(beat);streams.delete(res);if(!streams.size)feeds.delete(user.id);});
+   return;
+  }
   if(req.method!=='POST')return error(res,405,'Use POST');
   const b=await parse(req),uid=user.id,now=Date.now();
   if(b.call!==undefined){
@@ -15,7 +26,7 @@ module.exports=function({db,member,parse,reply,error}){
    if(!call)return failCall();
    b.code='video-'+call.id;
    if(b.op==='create'){
-    if(call.host_id!==uid||![1,2,3].includes(b.game))return failCall();
+    if(call.host_id!==uid||![1,2,3,4,6].includes(b.game))return failCall();
     db.prepare('DELETE FROM private_games WHERE expires<=?').run(now);
     db.prepare('INSERT OR IGNORE INTO private_games VALUES(?,?,NULL,?,?,0,0,?)').run(b.code,uid,b.game,JSON.stringify(rules.create(b.game)),now+ttl);
     b.op='sync';
@@ -27,7 +38,7 @@ module.exports=function({db,member,parse,reply,error}){
     if(invite)return reply(res,200,{invite:invite.game});
    }
   }else if(b.op==='create'){
-   if(![1,2,3].includes(b.game))return error(res,400,'Unknown game');
+   if(![1,2,3,4,6].includes(b.game))return error(res,400,'Unknown game');
    db.prepare('DELETE FROM private_games WHERE expires<=?').run(now);
    if(db.prepare('SELECT count(*) AS n FROM private_games WHERE host=?').get(uid).n>=5)
     return error(res,429,'Close an existing table first.');
@@ -48,15 +59,16 @@ module.exports=function({db,member,parse,reply,error}){
   if(b.op==='join'&&seat&&!r.guest){r.guest=uid;changed=true;}
   if(b.op==='leave'){
    db.prepare('DELETE FROM private_games WHERE code=?').run(r.code);
-   return reply(res,200,{closed:true});
+   notify(other);return reply(res,200,{closed:true});
   }
+  const simultaneous=[4,6].includes(r.game);
   if(['move','again'].includes(b.op)){
-   if(!r.guest||r.version!==b.version)return error(res,409,'Refresh the position.');
+   if(!r.guest||(r.version!==b.version&&!(simultaneous&&b.op==='move')))return error(res,409,'Refresh the position.');
    if(b.op==='again'&&s.over){
     r.votes|=1<<seat;
     if(r.votes===3){s=rules.create(r.game);r.votes=0;}
-   }else if(b.op==='move'&&s.turn===seat){
-    s=rules.move(r.game,s,b);
+   }else if(b.op==='move'&&(simultaneous||s.turn===seat)){
+    s=rules.move(r.game,s,b,seat);
     if(!s)return error(res,400,'Illegal move');
    }else return error(res,409,'Wait for your turn.');
    changed=true;
@@ -64,9 +76,9 @@ module.exports=function({db,member,parse,reply,error}){
   if(changed){
    const result=db.prepare('UPDATE private_games SET guest=?, position=?,version=version+1,votes=?,expires=? WHERE code=? AND version=?').run(r.guest,JSON.stringify(s),r.votes,now+ttl,r.code,r.version);
    if(!result.changes)return error(res,409,'Refresh the position.');
-   r.version++;
+   r.version++;notify(other);
   }
   return reply(res,200,{code:r.code,version:r.version,game:r.game,seat,ready:!!r.guest,
-   mine:!!r.guest&&seat===s.turn,voted:!!(r.votes&(1<<seat)),position:rules.view(r.game,s,seat)});
+   mine:!!r.guest&&(simultaneous||seat===s.turn),voted:!!(r.votes&(1<<seat)),position:rules.view(r.game,s,seat)});
  };
 };

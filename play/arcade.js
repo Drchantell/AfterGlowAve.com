@@ -2,9 +2,9 @@
 const browser=typeof document!=="undefined";
 const table = browser && document.querySelector('#table');
 const menu = browser && document.querySelector('#menu');
-const names = ['Spades','Tunk','Backgammon','Chess','Neon Maze','Golf Solitaire','Mini Sudoku','City Word Search'];
+const names = ['Spades','Tunk','Backgammon','Chess','Word Rush','Golf Solitaire','Mini Sudoku','City Word Search'];
 const cabinetArt=['♠','♥','⚄','♞','◈','♣','▦','✦'];
-const cabinetLabels=['CARD TABLE','CLASSIC CARDS','DICE LOUNGE','STRATEGY','NEON ACTION','SOLITAIRE','BRAIN GAME','WORD QUEST'];
+const cabinetLabels=['CARD TABLE','CLASSIC CARDS','DICE LOUNGE','STRATEGY','LIVE WORD DUEL','SOLITAIRE','BRAIN GAME','WORD QUEST'];
 const cabinetTones=['#ff5db8','#f9cc8f','#8cf4d2','#c7a5ff','#5dfbf3','#edcd9f','#94bfff','#fa9de9'];
 let soundEnabled=false,ctx=null;
 const soundButton=browser?document.querySelector('#arcade-sound'):null;
@@ -51,7 +51,7 @@ function start(n) {
   if(n===1) Object.assign(state,{hands:[cards.splice(0,5),cards.splice(0,5)],pile:[cards.pop()],stock:cards,drawn:false});
   if(n===2) Object.assign(state,bgStart());
   if(n===3) Object.assign(state,{board:('rnbqkbnrpppppppp'+'.'.repeat(32)+'PPPPPPPPRNBQKBNR').split(''),white:true,sel:-1,castle:'KQkq',ep:-1});
-  if(n===4) Object.assign(state,mazeStart());
+  if(n===4) Object.assign(state,rushStart(),{turn:0});
   if(n===5) Object.assign(state,golfStart());
   if(n===6) Object.assign(state,sudokuStart());
   if(n===7) Object.assign(state,wordStart());
@@ -154,15 +154,19 @@ function bestBg(s){
  const usable=moves.filter(x=>x.length===max);
  return max===1?usable.filter(x=>x.m.d===Math.max(...usable.map(y=>y.m.d))):usable;
 }
+let bgSource=null;
 function bgUI(){
  const s=state;
+ const moves=bestBg(s);
  const points=[...range(12).map(i=>23-i),...range(12)].map(i=>{
   const count=Math.abs(s.board[i]);
   const stack=range(Math.min(4,count)).map(k=>'<span class="checker '+(s.board[i]<0?'dark':'')+'">'+(k===3&&count>4?count:'')+'</span>').join('');
-  return '<span class="backgammon-point" aria-label="Point '+(i+1)+', '+count+(s.board[i]<0?' black':' white')+'">'+(i+1)+stack+'</span>';
+  const target=moves.findIndex(({m})=>m.to===i&&(m.from===bgSource||s.bar[s.turn]>0));
+  const action=target>=0?'move-'+target:moves.some(({m})=>m.from===i)?'pick-'+i:'';
+  return '<button '+(action?'data-act="'+action+'"':'disabled')+' class="backgammon-point '+(i===bgSource?'chosen':target>=0?'landing':'')+'" aria-label="Point '+(i+1)+', '+count+(s.board[i]<0?' black':' white')+'">'+(i+1)+stack+'</button>';
  }).join('');
  const label=i=>i<0||i>23?'Bar':i+1;
- return '<p>White moves toward point 24, Black toward point 1. Pick a legal move below the board. First to bear off 15 wins.</p><p>'+['White','Black'][s.turn]+' to play · Bar '+s.bar.join(' / ')+' · Off '+s.off.join(' / ')+'</p><div class="backgammon-board" role="img" aria-label="Backgammon playing board">'+points+'</div><p>'+(!s.dice.length?btn('Roll dice','roll',s.over):'<span class="pips" aria-label="Dice '+s.dice.join(' ')+'">'+s.dice.map(d=>'⚀⚁⚂⚃⚄⚅'[d-1]).join(' ')+'</span>')+'</p>'+bestBg(s).map(({m},i)=>btn(label(m.from)+' → '+(m.to<0||m.to>23?'Off':m.to+1)+' ('+m.d+')','move-'+i)).join(' ');
+ return '<p>White moves toward point 24, Black toward point 1. Tap a highlighted stack, then a destination, or choose a move below. First to bear off 15 wins.</p><p>'+['White','Black'][s.turn]+' to play · Bar '+s.bar.join(' / ')+' · Off '+s.off.join(' / ')+'</p><div class="backgammon-board" role="group" aria-label="Backgammon playing board">'+points+'</div><p>'+(!s.dice.length?btn('Roll dice','roll',s.over):'<span class="pips" aria-label="Dice '+s.dice.join(' ')+'">'+s.dice.map(d=>'⚀⚁⚂⚃⚄⚅'[d-1]).join(' ')+'</span>')+'</p>'+bestBg(s).map(({m},i)=>btn(label(m.from)+' → '+(m.to<0||m.to>23?'Off':m.to+1)+' ('+m.d+')','move-'+i)).join(' ');
 }
 function bgAction(a,id){
  const s=state;
@@ -234,29 +238,50 @@ function chessAction(a,arg){
  s.note=square(from)+' → '+square(to)+' · '+(s.over?(check?'Checkmate. '+(s.white?'Black':'White')+' wins.':'Stalemate.'):(check?'Check.':'Next move'));
  if(!s.over&&/^(?:[bn])?$/i.test(s.board.join('').replace(/[.k]/gi,''))){s.over=true;s.note='Draw · insufficient material.';}
 }
-const labyrinth=['#############','#.....#.....#','#.###.#.###.#','#...........#','###.#.#.#.###','#...#...#...#','#.#.#####.#.#','#...........#','#############'].join('');
-const directions={up:-13,down:13,left:-1,right:1};
-function mazeStart(){return {pos:14,ghost:102,prev:-1,steps:0,dots:new Set(range(labyrinth.length).filter(i=>labyrinth[i]==='.'&&i!==14))};}
-function mazeUI(){
- const s=state;
- const tiles=Array.from(labyrinth,(v,i)=>i===s.pos?'◆':i===s.ghost?'✹':v==='#'?'▓':s.dots.has(i)?'·':' ').join('').match(/.{13}/g);
- return '<p>Collect every light ◆ without touching the violet hunter ✹. Use the arrows or tap to move. The hunter moves every second step.</p><p>'+s.dots.size+' lights left</p><pre class="maze">'+tiles.join('\n').replace('✹','<span style="color:#cb63ff">✹</span>')+'</pre>'+Object.keys(directions).map(d=>btn(d,'walk-'+d,s.over)).join(' ');
+function rushStart(){
+ const words=shuffle('CANDLE DANCE MUSIC SPARK SMILE FLIRT CHARM JAZZ HEART CAFE ROSES DATE NIGHT LAUGH BEACH MAGIC MELON PIANO'.split(' ')).slice(0,5);
+ const grid=range(49).map(()=>String.fromCharCode(65+Math.floor(Math.random()*26)));
+ const rows=shuffle(range(7)),vertical=Math.random()<.5;
+ words.forEach((w,i)=>{
+  const start=Math.floor(Math.random()*(8-w.length)),reverse=Math.random()<.5;
+  [...w].forEach((c,j)=>{const x=start+(reverse?w.length-1-j:j);grid[vertical?x*7+rows[i]:rows[i]*7+x]=c;});
+ });
+ return {words,grid,owners:words.map(()=>-1),score:[0,0],selected:-1,round:shuffle(range(16)).join('.')};
 }
-function mazeAction(dir){
- const s=state,to=s.pos+directions[dir];
- if(labyrinth[to]!=='.')return;
- s.pos=to;s.steps++;s.dots.delete(to);
- if(s.pos!==s.ghost&&s.steps%2===0){
-  const near=Object.values(directions).map(d=>s.ghost+d).filter(i=>labyrinth[i]==='.');
-  const valid=near.filter(i=>i!==s.prev);s.prev=s.ghost;
-  const distance=i=>Math.abs(i%13-s.pos%13)+Math.abs((i/13|0)-(s.pos/13|0));
-  s.ghost=shuffle(valid.length?valid:near).sort((a,b)=>distance(a)-distance(b))[0];
+function claim(s,from,to,seat){
+ if(![from,to].every(x=>Number.isInteger(x)&&x>=0&&x<49)||from===to)return false;
+ const dx=to%7-from%7,dy=Math.floor(to/7)-Math.floor(from/7);
+ if(dx&&dy)return false;
+ const letters=range(Math.abs(dx||dy)+1).map(i=>s.grid[from+i*Math.sign(to-from)*(dx?1:7)]);
+ const word=letters.join(''),rev=letters.reverse().join('');
+ const i=s.words.findIndex(w=>w===word||w===rev);
+ if(i<0||s.owners[i]!==-1)return false;
+ s.owners[i]=seat;s.score[seat]++;s.over=s.score[seat]===3;
+ s.note='Player '+(seat+1)+(s.over?' wins!':' claimed '+s.words[i]);return true;
+}
+function rushUI(){
+ const s=state;
+ return '<p>Find three words first. Tap the first and last letters across or down, either direction. '+(s.remote?'Both players can play at once.':'Pass the device after each attempt. Player '+(s.turn+1)+' plays.')+'</p><h3>Player 1 · '+s.score[0]+' &nbsp; vs &nbsp; Player 2 · '+s.score[1]+'</h3><p>'+s.words.map((w,i)=>s.owners[i]<0?w:'<s>'+w+'</s> P'+(s.owners[i]+1)).join(' · ')+'</p><div class="word-grid">'+s.grid.map((c,i)=>'<button class="'+(s.selected===i?'sel':'')+'" data-act="rush-'+i+'">'+c+'</button>').join('')+'</div>';
+}
+function saveLocal(){
+ if(match||state.remote||location.hash.startsWith('#date='))return;
+ try{sessionStorage.setItem('aga-local-v2-'+game,JSON.stringify(state,(_,v)=>v instanceof Set?{items:[...v]}:v));sessionStorage.setItem('aga-last',game)}catch{}
+}
+function resume(n){
+ try{
+ const raw=sessionStorage.getItem('aga-local-v2-'+n);
+ if(raw&&!/[<>]/.test(raw)){
+  const saved=JSON.parse(raw,(_,v)=>v&&Array.isArray(v.items)?new Set(v.items):v);
+  if(!saved.remote){game=n;state=saved;render();return;}
  }
- if(s.pos===s.ghost||!s.dots.size){s.over=true;s.note=s.pos===s.ghost?'Caught! Try another run.':'Every light collected. You win!';}
+ }catch{}
+ start(n);
 }
 function render(){
+ saveLocal();
  menu.innerHTML=names.map((n,i)=>'<button type="button" class="cabinet" data-act="open-'+i+'" style="--cab-tone:'+cabinetTones[i]+'" aria-pressed="'+(i===game)+'"><span class="cab-art" aria-hidden="true">'+cabinetArt[i]+'</span><span class="cab-label">'+n+'</span><span class="cab-category">'+cabinetLabels[i]+'</span><span class="cab-play">'+(i===game?'● NOW PLAYING':'▶ PLAY GAME')+'</span></button>').join('');
- table.innerHTML='<h2>'+names[game]+'</h2>'+[spadesUI,tunkUI,bgUI,chessUI,mazeUI,golfUI,sudokuUI,wordUI][game]()+'<p class="game-feedback">'+state.note+'</p>'+(match?'':'<button type="button" class="game-reset" data-act="reset">↻ New game</button>');
+ table.innerHTML='<h2>'+names[game]+'</h2>'+[spadesUI,tunkUI,bgUI,chessUI,rushUI,golfUI,sudokuUI,wordUI][game]()+'<p class="game-feedback">'+state.note+'</p>'+(match?'':'<button type="button" class="game-reset" data-act="reset">↻ New game</button>');
+ if(match&&game===6)table.querySelector('[data-act="digit-0"]')?.remove();
  if(match)table.querySelectorAll('button').forEach(b=>b.disabled ||= !match.mine || state.over);
  const title=document.querySelector('#machine-title');if(title)title.textContent=names[game].toUpperCase()+' · AFTERGLOW ARCADE';
  const message=document.querySelector('#arcade-announcer');if(message)message.textContent=state.note || names[game]+' ready';
@@ -264,7 +289,9 @@ function render(){
 if(browser)document.addEventListener('click',event=>{
  const control=event.target.closest('[data-act]');if(!control)return;
  const [action,arg]=control.dataset.act.split('-'),id=Number(arg);
- if(action==='open'){if(match)return;chirp(620);start(id);table.focus();return;}
+ if(action==='open'){if(match)return;chirp(620);resume(id);table.focus();table.scrollIntoView({block:'start'});return;}
+ if(game===2&&action==='pick'){bgSource=bgSource===id?null:id;render();return;}
+ bgSource=null;
  if(match)return onlineMove(action,arg);
  if(action==='reset'){chirp(500);return start(game);}
  if(state.over)return;
@@ -275,34 +302,46 @@ if(browser)document.addEventListener('click',event=>{
  }else if(game===1)tunkAction(action,id);
  else if(game===2)bgAction(action,id);
  else if(game===3)chessAction(action,arg);
- else if(game===4)mazeAction(arg);
+ else if(game===4){
+  if(state.selected<0)state.selected=id;
+  else{if(!claim(state,state.selected,id,state.turn))state.note='No match. Next player.';state.selected=-1;state.turn=1-state.turn;}
+ }
  else if(game===5)golfAction(action,id);
  else if(game===6)sudokuAction(action,id);
  else wordAction(id);
  render();
 });
-if(browser)document.addEventListener('keydown',e=>{
- const dir=e.key.replace('Arrow','').toLowerCase();
- if(game===4&&!state.over&&Object.hasOwn(directions,dir)){e.preventDefault();chirp(365);mazeAction(dir);render();}
-});
-if(browser)start(0);
-
+if(browser){
+ let last=0;try{last=Number(sessionStorage.getItem('aga-last'))}catch{}
+ resume(names[last]?last:0);
+}
 // Synchronous server adapter. Only legal actions can change a stored position.
 if(!browser)module.exports={
  create(n){
+  if(n===6){
+   const digits=shuffle([1,2,3,4]),answer=Array.from('1234341221434321',c=>digits[c-1]);
+   return {answer,round:shuffle(range(16)).join('.'),values:answer.map((v,i)=>[0,3,5,6,8,11,13,14].includes(i)?v:0),note:'Solve together',remote:true,turn:0};
+  }
   start(n);
   return {...state,remote:true,turn:0};
  },
  view(n,s,seat){
+  if(n===6){const {answer,...view}=s;return view;}
   if(n!==1)return s;
   const {hands,stock,picked,...visible}=s;
   return {...visible,hands:[hands[seat]],stock:{length:stock.length},
    picked:s.turn===seat?picked:null,note:s.over?'Final deadwood · You '+deadwood(hands[seat])+' · Rival '+deadwood(hands[1-seat])+' (lowest wins)':s.note};
  },
- move(n,s,b){
+ move(n,s,b,seat=0){
   state=structuredClone(s);
   const {action:a,id}=b;
   if(s.over)return;
+  if(n===4||n===6){
+   if(b.round!==s.round)return;
+   if(n===4)return claim(state,b.from,id,seat)?state:undefined;
+   if(!Number.isInteger(b.cell)||!Number.isInteger(id)||s.values[b.cell]!==0||s.answer[b.cell]!==id)return;
+   state.values[b.cell]=id;state.over=state.values.every(Boolean);state.note=state.over?'Solved together!':'Player '+(seat+1)+' placed '+id;return state;
+  }
   if(n===3){
    if(![b.from,id].every(x=>Number.isInteger(x)&&x>=0&&x<64)||
       !legalChess(state,b.from,id)||!['Q','B','N','R'].includes(b.piece))return;
@@ -356,7 +395,11 @@ async function exchange(op,extra={}){
   if(data.waiting)return lobby(data.host?'Choose a game for your date.':'Waiting for the host to choose a game.',data.host);
   if(data.invite)return lobby('Your date picked '+names[data.invite]+'.',false,true);
   if(op==='sync'&&match?.version===data.version&&match.game===data.game)return;
+  const selected=match&&state.round===data.position.round?state.selected:-1;
   match=data;game=data.game;state=data.position;
+  if(game===4)state.selected=selected;
+  if(game===6){state.fixed=new Set(range(16).filter(i=>state.values[i]));state.selected=selected>=0&&!state.values[selected]?selected:state.values.indexOf(0);}
+
   document.body.classList.add('paired');
   document.querySelector('.arcade-machine').hidden=false;
   get('daily').hidden=get('lobby').hidden=true;
@@ -364,7 +407,7 @@ async function exchange(op,extra={}){
   get('again').hidden=!state.over||data.voted;
   const side=game===1?'Tunk':data.seat?'Black':'White';
   get('match-status').textContent=!data.ready?(dateId?'Waiting for your date to join.':'Share privately · '+data.code):
-   state.over?(data.voted?'Waiting for rematch approval.':'Game over'):side+' · '+(data.mine?'Your turn':'Their turn');
+   state.over?(data.voted?'Waiting for rematch approval.':'Game over'):[4,6].includes(game)?'Live · You are Player '+(data.seat+1):side+' · '+(data.mine?'Your turn':'Their turn');
   render();
   
   if(data.mine&&op==='sync')chirp(620);
@@ -374,6 +417,15 @@ async function exchange(op,extra={}){
 function onlineMove(action,arg){
  if(!match.mine||state.over||busy)return;
  const id=Number(arg);
+ if(game===4){
+  if(state.selected<0){state.selected=id;render();return;}
+  const from=state.selected;state.selected=-1;render();
+  return exchange('move',{from,id,round:state.round});
+ }
+ if(game===6){
+  if(action==='cell'){state.selected=id;render();return;}
+  return exchange('move',{cell:state.selected,id,round:state.round});
+ }
  if(game!==3)return exchange('move',{action,id});
  if(action==='promote')return exchange('move',{from:state.sel,id:state.promotion[1],piece:arg});
  if(state.promotion)return;
@@ -404,5 +456,11 @@ if(browser){
   render();table.focus();
  };
  if(dateId)exchange('sync');
- setInterval(()=>{if((match||dateId)&&!document.hidden)exchange('sync');},1800);
+ let feed;
+ setInterval(()=>{
+  if(match||dateId){
+   if(!feed&&window.EventSource){feed=new EventSource('/api/table/updates');feed.onmessage=()=>exchange('sync');}
+   if(!document.hidden)exchange('sync');
+  }else if(feed){feed.close();feed=null;}
+ },1800);
 }

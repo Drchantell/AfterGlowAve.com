@@ -16,8 +16,9 @@ test('homepage navigation and calls to action open working destinations', async 
 test('city filtering and search update live results', async ({ page }) => {
   await page.goto('/cities.html');
   await page.getByLabel('Country').selectOption('United States');
+  await page.locator('#region').selectOption('North Carolina');
   await page.getByPlaceholder('Search by city or state').fill('Charlotte');
-  await expect(page.getByText('1 locations shown.')).toBeVisible();
+  await expect(page.getByText('1 of 1 locations shown.')).toBeVisible();
   await expect(page.locator('#results li')).toHaveCount(1);
   await expect(page.locator('#results li')).toContainText('Charlotte');
   await page.getByPlaceholder('Search by city or state').fill('nowhere-fake');
@@ -199,7 +200,7 @@ test('all eight standalone arcade game selector buttons open a playable board wi
  const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
  await page.goto('/play/arcade.html');
- const names=['Spades','Tunk','Backgammon','Chess','Neon Maze','Golf Solitaire','Mini Sudoku','City Word Search'];
+ const names=['Spades','Tunk','Backgammon','Chess','Word Rush','Golf Solitaire','Mini Sudoku','City Word Search'];
  for(let i=0;i<names.length;i++){
    const button=page.locator('#menu [data-act="open-'+i+'"]');
    await expect(button).toBeVisible();
@@ -210,7 +211,7 @@ test('all eight standalone arcade game selector buttons open a playable board wi
    if(i===1)await page.locator('#table [data-act="stock"]').click();
    if(i===2)await page.locator('#table [data-act="roll"]').click();
    if(i===3)await page.locator('#table [data-act^="cell-"]').first().click();
-   if(i===4)await page.locator('#table [data-act="walk-right"]').click();
+   if(i===4)await page.locator('#table [data-act="rush-0"]').click();
    await page.locator('#table [data-act="reset"]').click();
    await expect(page.locator('#table h2')).toHaveText(names[i]);
  }
