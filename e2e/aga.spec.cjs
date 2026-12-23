@@ -89,8 +89,8 @@ test('verified subscription pricing and straight community have working links an
   await page.goto('/play/index.html#plus');
   await expect(page.getByText('$5.99 / month')).toBeVisible();
   await expect(page.getByText('$44.99 / month')).toBeVisible();
-  await expect(page.getByText('10 saved looks', {exact:false})).toBeVisible();
-  await expect(page.getByText('All available saved looks', {exact:false})).toBeVisible();
+  await expect(page.getByText('10 likes', {exact:false})).toBeVisible();
+  await expect(page.getByText('Likes for all available outfits', {exact:false})).toBeVisible();
   await page.getByRole('button',{name:'Yearly'}).click();
   await expect(page.getByText('$59.99 / year')).toBeVisible();
   await expect(page.getByText('Save $11.89', {exact:false})).toBeVisible();
