@@ -11,7 +11,7 @@ test.after(async()=>{await new Promise(r=>server.close(r));db.close();fs.rmSync(
 function api(route,method='GET',body,cookie=''){return fetch(base+route,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(cookie?{'Cookie':cookie}:{})},body:body?JSON.stringify(body):undefined});}
 test('health and frontend routes are reachable',async()=>{for(const route of ['/','/cities.html','/arcade.html','/account.html','/assets/aga-neon.webp','/api/health']){const r=await api(route);assert.equal(r.status,200,route);}});
 test('accounts, saved cities, sign out and report workflow',async()=>{
- const email='test-'+Date.now()+'@example.test',person={displayName:'Test Member',email,password:'LongTestPassword123!',adultConfirmed:true};
+ const email='test-'+Date.now()+'@example.test',person={displayName:'Test Member',email,password:'LongTestPassword123!',adultConfirmed:true,interests:[{country:'United States',region:'North Carolina',city:'Charlotte'}]};
  let r=await api('/api/register','POST',{...person,adultConfirmed:false});assert.equal(r.status,400);
  r=await api('/api/register','POST',person);assert.equal(r.status,201);
  const cookie=r.headers.get('set-cookie').split(';')[0];
@@ -24,6 +24,27 @@ test('accounts, saved cities, sign out and report workflow',async()=>{
  r=await api('/api/me','GET',null,cookie);assert.equal(r.status,401);
  r=await api('/api/login','POST',{email,password:'incorrect'});assert.equal(r.status,401);
  r=await api('/api/login','POST',{email,password:person.password});assert.equal(r.status,200);
+});
+test('registration requires a real city interest and legacy accounts must complete onboarding',async()=>{
+ const person={displayName:'City Onboarding',email:'onboard-'+Date.now()+'@example.test',password:'LongOnboardingPassword123!',adultConfirmed:true};
+ assert.equal((await api('/api/register','POST',person)).status,400);
+ assert.equal((await api('/api/register','POST',{...person,interests:[{country:'United States',region:'North Carolina',city:'Imaginary city'}]})).status,400);
+ assert.equal((await api('/api/interest-locations')).status,200);
+ const found=await api('/api/interest-locations?country=United%20States&region=North%20Carolina');
+ assert.ok((await found.json()).cities.includes('Charlotte'));
+ const interests=[{country:'United States',region:'North Carolina',city:'Charlotte'},{country:'United States',region:'New York',city:'New York City'}];
+ const registered=await api('/api/register','POST',{...person,interests});assert.equal(registered.status,201);
+ const cookie=registered.headers.get('set-cookie').split(';')[0];
+ const profile=(await registered.json()).member;
+ assert.equal((await (await api('/api/interests','GET',null,cookie)).json()).interests.length,2);
+ assert.equal((await api('/api/interests','PUT',{interests:[]},cookie)).status,400);
+ db.prepare('DELETE FROM member_interests WHERE member_id=?').run(profile.id);
+ assert.equal((await (await api('/api/me','GET',null,cookie)).json()).interestsRequired,true);
+ assert.equal((await api('/api/video/config','GET',null,cookie)).status,428);
+ const gate=await fetch(base+'/play/',{headers:{Cookie:cookie},redirect:'manual'});assert.equal(gate.status,303);assert.equal(gate.headers.get('location'),'/account.html#interests');
+ const saved=await api('/api/interests','PUT',{interests},cookie);assert.equal(saved.status,200);assert.equal((await saved.json()).required,false);
+ assert.equal((await (await api('/api/me','GET',null,cookie)).json()).interestsRequired,false);
+ assert.equal((await api('/api/video/config','GET',null,cookie)).status,200);
 });
 test('invalid routes and cities cannot be accessed',async()=>{
  assert.equal((await api('/server.cjs')).status,404);
@@ -40,7 +61,7 @@ test('global city list includes all 42 interactive destinations and aliases',asy
    assert.ok(cities.includes(name),'Missing '+name);
  }
  const memberEmail='global-city-'+Date.now()+'@example.test';
- const register=await api('/api/register','POST',{displayName:'Global City Tester',email:memberEmail,password:'LongTestPassword123!',adultConfirmed:true});
+ const register=await api('/api/register','POST',{displayName:'Global City Tester',email:memberEmail,password:'LongTestPassword123!',adultConfirmed:true,interests:[{country:'United States',region:'North Carolina',city:'Charlotte'}]});
  assert.equal(register.status,201);
  const cookie=register.headers.get('set-cookie').split(';')[0];
  const saved=await api('/api/saved-cities','POST',{city:'Bengaluru'},cookie);
@@ -64,7 +85,7 @@ test('bare /play route redirects to the interactive experience',async()=>{
 test('room capacity is balanced and a queued member is promoted automatically when a seat opens',async()=>{
  const members=[];
  for(let i=0;i<13;i++){
-   const person={displayName:'Room Tester '+i,email:'room-test-'+Date.now()+'-'+i+'@example.test',password:'LongRoomTestPassword123!',adultConfirmed:true};
+   const person={displayName:'Room Tester '+i,email:'room-test-'+Date.now()+'-'+i+'@example.test',password:'LongRoomTestPassword123!',adultConfirmed:true,interests:[{country:'United States',region:'North Carolina',city:'Charlotte'}]};
    const register=await api('/api/register','POST',person);
    assert.equal(register.status,201,'register room tester '+i);
    members.push(register.headers.get('set-cookie').split(';')[0]);
@@ -113,7 +134,7 @@ test('billing routes fail closed without PayPal credentials and do not grant a p
  assert.equal((await api('/api/billing/me')).status,401);
  assert.equal((await api('/api/looks')).status,401);
  const email='billing-test-'+Date.now()+'@example.test';
- const register=await api('/api/register','POST',{displayName:'Billing Test Member',email,password:'LongTestPassword123!',adultConfirmed:true});
+ const register=await api('/api/register','POST',{displayName:'Billing Test Member',email,password:'LongTestPassword123!',adultConfirmed:true,interests:[{country:'United States',region:'North Carolina',city:'Charlotte'}]});
  assert.equal(register.status,201);
  const cookie=register.headers.get('set-cookie').split(';')[0];
  const status=await api('/api/billing/me','GET',null,cookie);
@@ -132,7 +153,7 @@ test('billing routes fail closed without PayPal credentials and do not grant a p
 });
 
 test('account deletion verifies password and billing, removes dates and revokes every session',async()=>{
- const person={email:'retire@example.test',password:'ExamplePass123!',displayName:'Test Adult',adultConfirmed:true};
+ const person={email:'retire@example.test',password:'ExamplePass123!',displayName:'Test Adult',adultConfirmed:true,interests:[{country:'United States',region:'North Carolina',city:'Charlotte'}]};
  const register=await api('/api/register','POST',person);
  const id=(await register.json()).member.id;
  const key=r=>r.headers.get('set-cookie').split(';')[0];
