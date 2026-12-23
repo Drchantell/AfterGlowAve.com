@@ -14,6 +14,27 @@ db.exec('CREATE TABLE IF NOT EXISTS members(id INTEGER PRIMARY KEY, display_name
 db.exec('CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, expires INTEGER NOT NULL)');
 db.exec('CREATE TABLE IF NOT EXISTS saved_cities(member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, city TEXT NOT NULL, PRIMARY KEY(member_id,city))');
 db.exec('CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, category TEXT NOT NULL, details TEXT NOT NULL, created INTEGER NOT NULL)');
+db.exec('CREATE TABLE IF NOT EXISTS member_interests(member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, country TEXT NOT NULL, region TEXT NOT NULL, city TEXT NOT NULL, PRIMARY KEY(member_id,country,region,city))');
+const directorySource=fs.readFileSync(path.join(ROOT,'play','world.js'),'utf8');
+const world=JSON.parse(directorySource.slice(directorySource.indexOf('const world=')+12).trim().replace(/;$/,''));
+const MAX_INTERESTS=20;
+const interestList=id=>db.prepare('SELECT country,region,city FROM member_interests WHERE member_id=? ORDER BY country,region,city').all(id);
+const hasInterests=id=>Boolean(db.prepare('SELECT 1 FROM member_interests WHERE member_id=? LIMIT 1').get(id));
+function validInterests(items){
+ if(!Array.isArray(items)||items.length<1||items.length>MAX_INTERESTS)return false;
+ const unique=new Set();
+ for(const v of items){
+  if(!v||typeof v!=='object'||!['country','region','city'].every(k=>typeof v[k]==='string'&&v[k].length>0&&v[k].length<=160))return false;
+  if(!Object.hasOwn(world,v.country)||!Object.hasOwn(world[v.country],v.region)||!world[v.country][v.region].includes(v.city))return false;
+  const key=JSON.stringify([v.country,v.region,v.city]);if(unique.has(key))return false;unique.add(key);
+ }
+ return true;
+}
+function insertInterests(id,items){
+ const insert=db.prepare('INSERT INTO member_interests(member_id,country,region,city) VALUES(?,?,?,?)');
+ for(const v of items)insert.run(id,v.country,v.region,v.city);
+}
+const Alpha=values=>values.slice().sort((a,b)=>a.localeCompare(b,'en'));
 const pages={'/':'index.html','/index.html':'index.html','/cities.html':'cities.html','/arcade.html':'arcade.html','/account.html':'account.html','/rooms.html':'rooms.html','/video.html':'video.html','/assets/aga-neon.webp':'assets/aga-neon.webp'};
 const playTypes = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.mp3':'audio/mpeg','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml'};
 pages['/play/'] = 'play/index.html';
@@ -68,21 +89,46 @@ const route=url.pathname,method=req.method;
 if(route==='/api/health'&&method==='GET')return reply(res,200,{ok:true,service:'AGA'});
 if(limited(req))return error(res,429,'Too many requests');
 if(!['GET','HEAD'].includes(method)&&req.headers.origin&&req.headers.origin!==(process.env.PUBLIC_ORIGIN||((PROD?'https':'http')+'://'+req.headers.host)))return error(res,403,'Origin not allowed');
+if(route==='/api/interest-locations'&&method==='GET'){
+ const country=url.searchParams.get('country'),region=url.searchParams.get('region');
+ if(!country)return reply(res,200,{countries:Alpha(Object.keys(world))});
+ if(!Object.hasOwn(world,country))return error(res,400,'Choose a listed country');
+ if(!region)return reply(res,200,{regions:Alpha(Object.keys(world[country]))});
+ if(!Object.hasOwn(world[country],region))return error(res,400,'Choose a listed state or region');
+ return reply(res,200,{cities:Alpha([...new Set(world[country][region])])});
+}
+if(route==='/api/interests'&&['GET','PUT'].includes(method)){
+ const user=member(req);if(!user)return error(res,401,'Sign in first');
+ if(method==='GET')return reply(res,200,{interests:interestList(user.id),required:!hasInterests(user.id)});
+ const b=await parse(req);
+ if(!validInterests(b.interests))return error(res,400,'Choose 1–20 distinct cities from the country and region directory.');
+ db.exec('BEGIN IMMEDIATE');
+ try{db.prepare('DELETE FROM member_interests WHERE member_id=?').run(user.id);insertInterests(user.id,b.interests);db.exec('COMMIT');}
+ catch(e){db.exec('ROLLBACK');throw e;}
+ return reply(res,200,{interests:interestList(user.id),required:false});
+}
+if(route.startsWith('/api/video/')||route.startsWith('/api/table')||route.startsWith('/api/rooms')||route==='/api/billing/checkout'){
+ const user=member(req);if(user&&!hasInterests(user.id))return reply(res,428,{error:'Choose at least one city you are interested in to continue. Visit My Account.',next:'/account.html#interests'});
+}
 if(route==='/api/table'||route==='/api/table/updates')return tables(req,res);
 if(route==='/api/rooms'||route.startsWith('/api/rooms/'))return rooms.handle(req,res,url);
 if(route.startsWith('/api/billing/')||route==='/api/looks')return billing.handle(req,res,url);
 if(route.startsWith('/api/video/'))return video.handle(req,res,url);
 if(route==='/api/register'&&method==='POST'){const b=await parse(req),name=b.displayName,emailAddress=typeof b.email==='string'?b.email.trim().toLowerCase():'';
 if(!valid(name,60)||!email(emailAddress)||typeof b.password!=='string'||b.password.length<12||b.password.length>128||b.adultConfirmed!==true)return error(res,400,'Valid name, email, 12-character minimum password and 18+ confirmation required');
+if(!validInterests(b.interests))return error(res,400,'Choose at least one city you are interested in (up to 20).');
 if(db.prepare('SELECT id FROM members WHERE email=?').get(emailAddress))return error(res,409,'Account already exists');
 const salt=crypto.randomBytes(16).toString('hex'),pwhash=pass(b.password,salt);
-const r=db.prepare('INSERT INTO members(display_name,email,salt,pass_hash,adult,created) VALUES(?,?,?,?,1,?)').run(name.trim(),emailAddress,salt,pwhash,Date.now());
-const p={id:Number(r.lastInsertRowid),display_name:name.trim(),email:emailAddress};return reply(res,201,{member:plain(p)},begin(res,p));}
+let p;db.exec('BEGIN IMMEDIATE');
+try{const r=db.prepare('INSERT INTO members(display_name,email,salt,pass_hash,adult,created) VALUES(?,?,?,?,1,?)').run(name.trim(),emailAddress,salt,pwhash,Date.now());
+p={id:Number(r.lastInsertRowid),display_name:name.trim(),email:emailAddress};insertInterests(p.id,b.interests);db.exec('COMMIT');}
+catch(e){db.exec('ROLLBACK');throw e;}
+return reply(res,201,{member:plain(p),interestsRequired:false},begin(res,p));}
 if(route==='/api/login'&&method==='POST'){const b=await parse(req),e=typeof b.email==='string'?b.email.trim().toLowerCase():'',p=email(e)?db.prepare('SELECT * FROM members WHERE email=?').get(e):null;
 const actual=Buffer.from(pass(typeof b.password==='string'?b.password:'',p?.salt||'00000000000000000000000000000000'),'hex');
 const expected=Buffer.from(p?.pass_hash||'00'.repeat(64),'hex');
 if(!p||!crypto.timingSafeEqual(actual,expected))return error(res,401,'Invalid email or password');
-return reply(res,200,{member:plain(p)},begin(res,p));}
+return reply(res,200,{member:plain(p),interestsRequired:!hasInterests(p.id)},begin(res,p));}
 if(route==='/api/account/export'&&method==='GET'){
  const user=member(req);
  if(!user)return error(res,401,'Sign in first');
@@ -90,6 +136,7 @@ if(route==='/api/account/export'&&method==='GET'){
  return reply(res,200,{
   exportedAt:new Date().toISOString(),profile:plain(user),
   cities:own('SELECT city FROM saved_cities WHERE member_id=? ORDER BY city').map(x=>x.city),
+  interests:interestList(user.id),
   looks:own('SELECT look FROM member_looks WHERE member_id=? ORDER BY look').map(x=>x.look),
   subscriptions:own('SELECT plan_key,status,mode,created_at FROM subscriptions WHERE member_id=?'),
   sentGifts:own('SELECT drink,mode,created FROM drink_orders WHERE sender=? AND capture IS NOT NULL')
@@ -109,7 +156,7 @@ if(route==='/api/account'&&method==='DELETE'){
  const calls=db.prepare('SELECT id FROM video_calls WHERE host_id=? OR guest_id=?').all(id,id);
  db.exec('BEGIN IMMEDIATE');
  try{
-  for(const name of ['sessions','saved_cities','member_looks','room_tickets'])
+  for(const name of ['sessions','saved_cities','member_interests','member_looks','room_tickets'])
    db.prepare('DELETE FROM '+name+' WHERE member_id=?').run(id);
   db.prepare('DELETE FROM private_games WHERE host=? OR guest=?').run(id,id);
   db.prepare('DELETE FROM video_calls WHERE host_id=? OR guest_id=?').run(id,id);
@@ -122,7 +169,7 @@ if(route==='/api/account'&&method==='DELETE'){
  return reply(res,200,{deleted:true},{'Set-Cookie':cookie('',0)});
 }
 if(route==='/api/logout'&&method==='POST'){const p=member(req);if(p)rooms.releaseUser(p.id);const t=token(req);if(/^[0-9a-f]{64}$/.test(t))db.prepare('DELETE FROM sessions WHERE token_hash=?').run(hash(t));return reply(res,200,{ok:true},{'Set-Cookie':cookie('',0)});}
-if(route==='/api/me'&&method==='GET'){const p=member(req);return p?reply(res,200,{member:plain(p)}):error(res,401,'Sign in first');}
+if(route==='/api/me'&&method==='GET'){const p=member(req);return p?reply(res,200,{member:plain(p),interestsRequired:!hasInterests(p.id)}):error(res,401,'Sign in first');}
 if(route==='/api/cities'&&method==='GET')return reply(res,200,{cities:CITIES});
 if(route==='/api/saved-cities'&&['GET','POST','DELETE'].includes(method)){const p=member(req);if(!p)return error(res,401,'Sign in first');
 if(method==='GET')return reply(res,200,{cities:db.prepare('SELECT city FROM saved_cities WHERE member_id=? ORDER BY city').all(p.id).map(x=>x.city)});
@@ -141,6 +188,9 @@ res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy
 const url=new URL(req.url,'http://localhost');
 if(url.pathname==='/play'&&['GET','HEAD'].includes(req.method)){res.writeHead(308,{'Location':'/play/','Cache-Control':'no-store'});return res.end();}
 if(url.pathname.startsWith('/api/'))return await api(req,res,url);
+if(['/play/','/play/index.html','/video.html','/rooms.html','/play/arcade.html'].includes(url.pathname)&&['GET','HEAD'].includes(req.method)){
+ const user=member(req);if(user&&!hasInterests(user.id)){res.writeHead(303,{'Location':'/account.html#interests','Cache-Control':'no-store'});return res.end();}
+}
 if (url.pathname.startsWith('/play/')||url.pathname==='/video.html') res.setHeader('Permissions-Policy','geolocation=(), camera=(self), microphone=(self)');
 if(url.pathname==='/play/arcade.html'){
  res.setHeader('X-Frame-Options','SAMEORIGIN');
