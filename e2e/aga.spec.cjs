@@ -53,6 +53,12 @@ test('member registration, saved cities, reports and sign-out work through UI', 
   await page.getByLabel(/I confirm I am 18/).check();
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Welcome, Browser Test' })).toBeVisible();
+  const welcome = page.locator('#community-welcome');
+  await expect(welcome.getByRole('heading', { name: 'Welcome to the community!' })).toBeVisible();
+  await expect(welcome).toContainText('Browser Test, you’re officially part of AfterGlowAve!');
+  await expect(welcome.getByRole('link', { name: 'Explore the Ave' })).toHaveAttribute('href', 'play/index.html#home');
+  await welcome.getByRole('button', { name: 'Continue to my account' }).click();
+  await expect(welcome).toBeHidden();
   await page.getByLabel('Choose a city').selectOption('Charlotte');
   await page.getByRole('button', { name: 'Save city', exact: true }).click();
   await expect(page.locator('#saved-list')).toContainText('Charlotte');
@@ -68,6 +74,7 @@ test('member registration, saved cities, reports and sign-out work through UI', 
   await page.locator('#login-password').fill('BrowserTestPassword123!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Welcome, Browser Test' })).toBeVisible();
+  await expect(page.locator('#community-welcome')).toBeHidden();
 });
 
 test('responsive layouts fit narrow phones, tablets and wide desktop screens', async ({ page }) => {
