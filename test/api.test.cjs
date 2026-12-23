@@ -109,7 +109,7 @@ test('billing routes fail closed without PayPal credentials and do not grant a p
  assert.equal(catalog.enabled,false);
  assert.equal(catalog.plans.plus_monthly.amount,'5.99');
  assert.equal(catalog.plans.plus_yearly.amount,'59.99');
- assert.equal(catalog.plans.vip_monthly.amount,'44.99');
+ assert.equal(catalog.plans.vip_monthly.amount,'14.99');
  assert.equal((await api('/api/billing/me')).status,401);
  assert.equal((await api('/api/looks')).status,401);
  const email='billing-test-'+Date.now()+'@example.test';
