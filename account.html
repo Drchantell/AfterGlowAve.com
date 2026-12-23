@@ -18,22 +18,25 @@ button{min-height:52px}
 @media(max-width:600px){header{gap:8px;text-align:center}header a{min-height:48px;display:inline-flex;align-items:center}.aga-page-logo{width:clamp(145px,49vw,230px)!important}form,.panel{padding:18px}}
 
  .auth-jump{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}.auth-jump a{display:inline-flex;align-items:center;min-height:50px;padding:9px 18px;border-radius:10px;background:#50336c;color:#fff;text-decoration:none;font-weight:800}form:target{outline:3px solid #70e6df;scroll-margin-top:25px}
+.interest-selects{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin:.65rem 0}.interest-selects label{display:grid;gap:.25rem}.interest-picker{display:grid;gap:.5rem}.interest-chips{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.5rem;margin:0}.interest-chip{display:flex;align-items:center;gap:.5rem;border:1px solid #75dfd8;padding:.35rem .6rem;border-radius:12px;background:#352042}.interest-chip button{padding:.35rem .65rem;min-height:44px;background:#ffc5e5}.interest-notice{border:2px solid #7ff5e3;box-shadow:0 0 16px #5ddbd333}.interest-picker [role=status]{margin:.2rem 0;color:#8ff3e8}fieldset{border:1px solid #956caa;border-radius:12px;padding:1rem}legend{font-weight:800;color:#91f5ec}@media(max-width:600px){.interest-selects{grid-template-columns:1fr}.interest-chip{width:100%;justify-content:space-between}}
 </style><style>.aga-page-logo{display:inline-block;width:clamp(120px,24vw,210px);height:auto;vertical-align:middle;object-fit:contain;filter:drop-shadow(0 0 13px #ee33ad4b)}@media(max-width:500px){.aga-page-logo{width:clamp(96px,28vw,150px)}}</style><link rel="icon" type="image/png" href="play/assets/aga-icon.png"><link rel="apple-touch-icon" href="play/assets/aga-icon.png"></head><body><header><a href="index.html"><img class="aga-page-logo" src="assets/aga-neon.webp" width="680" height="375" alt="AGA logo"> ← AGA Home</a> · <a href="cities.html">Browse Cities</a> · <a href="arcade.html">Arcade</a> · <a href="rooms.html">Rooms</a> · <a href="video.html">Live Video Date</a> · <a href="#login">Log In</a> · <a href="#register">Join Now</a></header>
 <main><h1>My AfterGlowAve</h1><p>Adult members can register and save favorite cities. Private one-to-one WebRTC video-date code is available, with mutual approval and camera controls; the public service still requires verified membership, HTTPS, TURN, and production safety checks. Payments are not live.</p><p><a class="auth-jump" href="video.html">Open your private Live Video Date room</a></p><p id="status" role="status" aria-live="polite"></p>
 <div class="auth-jump" id="auth-jump"><a href="#login">Log In</a><a href="#register">Join Now</a></div><div id="guest">
 <form id="register"><h2>Create an account</h2><label for="reg-name">Display name</label><input id="reg-name" name="name" maxlength="60" required autocomplete="nickname">
 <label for="reg-email">Email</label><input id="reg-email" name="email" type="email" required autocomplete="email">
 <label for="reg-password">Password (at least 12 characters)</label><input id="reg-password" name="password" type="password" minlength="12" maxlength="128" required autocomplete="new-password">
+<fieldset><legend>Cities you're interested in (required)</legend><p>Choose at least one and up to 20 places where you'd like to meet people. These are interests, not your exact location.</p><div class="interest-picker" id="reg-picker"><div class="interest-selects"><label for="reg-country">Country<select id="reg-country" aria-label="Registration interest country"><option value="">Choose country</option></select></label><label for="reg-region">State or region<select id="reg-region" aria-label="Registration interest state or region" disabled><option value="">Choose state or region</option></select></label><label for="reg-interest-city">City<select id="reg-interest-city" aria-label="Registration interest city" disabled><option value="">Choose city</option></select></label></div><button type="button" id="reg-add-interest" disabled>Add city</button><ul class="interest-chips" id="reg-interest-list" aria-label="Selected cities"></ul><p id="reg-interest-note" role="status">Choose at least one city.</p></div></fieldset>
 <label><input type="checkbox" name="adult" required> I confirm I am 18 or older.</label><button type="submit">Create account</button></form>
 <form id="login"><h2>Sign in</h2><label for="login-email">Email</label><input id="login-email" name="email" type="email" required autocomplete="email">
 <label for="login-password">Password</label><input id="login-password" name="password" type="password" required autocomplete="current-password"><button type="submit">Sign in</button></form></div>
 <div id="member" class="hidden"><section class="panel"><h2 id="welcome">Welcome</h2><button type="button" id="logout">Sign out</button></section>
+<section class="panel" id="interests" tabindex="-1"><h2 id="interests-heading">Cities you're interested in</h2><p id="interests-description">Choose the cities where you would like to meet people.</p><div class="interest-picker" id="profile-picker"><div class="interest-selects"><label for="profile-country">Country<select id="profile-country" aria-label="Account interest country"><option value="">Choose country</option></select></label><label for="profile-region">State or region<select id="profile-region" aria-label="Account interest state or region" disabled><option value="">Choose state or region</option></select></label><label for="profile-interest-city">City<select id="profile-interest-city" aria-label="Account interest city" disabled><option value="">Choose city</option></select></label></div><button type="button" id="profile-add-interest" disabled>Add city</button><ul class="interest-chips" id="profile-interest-list" aria-label="Selected cities"></ul><p id="profile-interest-note" role="status">Choose at least one city.</p></div><button type="button" id="save-interests" disabled>Save city interests</button><p id="interest-result" role="status"></p></section>
 <section class="panel" id="membership"><h2>Membership &amp; billing</h2>
 <p id="billing-status" role="status" aria-live="polite">Checking your subscription status…</p>
 <div class="actions"><a href="play/index.html#plus">View membership plans</a>
 <button type="button" id="verify-billing">Verify PayPal status</button>
 <button type="button" id="cancel-billing" class="hidden">Cancel PayPal subscription</button></div>
-<p class="billing-note">Subscriptions can only be activated after PayPal confirms payment. Manage billing here or review your automatic payments in your PayPal account. Live video dates require a verified Plus/VIP membership and configured secure relay; contact exchange is not yet available.</p></section>
+<p class="billing-note">Subscriptions can only be activated after PayPal confirms payment. Manage billing here or review your automatic payments in your PayPal account. Free members can use a 60-second video demo when secure relay is configured; full-length video dates require verified Plus/VIP membership. Contact exchange is not yet available.</p></section>
 <section class="panel"><h2>Saved cities</h2><form id="save"><label for="city">Choose a city</label><select id="city" required></select><button type="submit">Save city</button></form><ul id="saved-list"></ul></section>
 <section class="panel"><h2>Report a concern</h2><p>Reports are stored for platform administrator review. This does not contact emergency services.</p><form id="report"><label for="category">Category</label><select id="category"><option value="harassment">Harassment</option><option value="spam">Spam</option><option value="safety">Safety</option><option value="other">Other</option></select><label for="details">Details</label><textarea id="details" maxlength="1000" required rows="4"></textarea><button type="submit">Submit report</button></form></section>
 <section class="panel"><h2>Privacy and account</h2>
@@ -54,7 +57,52 @@ button{min-height:52px}
 function message(s){status.textContent=s;}
 async function request(url,method='GET',data){const r=await fetch(url,{method,credentials:'same-origin',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j;}
 async function loadSaved(){const r=await request('/api/saved-cities'),list=byId('saved-list');list.replaceChildren();for(const city of r.cities){const li=document.createElement('li'),row=document.createElement('div'),name=document.createElement('span'),button=document.createElement('button');row.className='entry';name.textContent=city;button.type='button';button.textContent='Remove';button.setAttribute('aria-label','Remove '+city);button.addEventListener('click',async()=>{try{await request('/api/saved-cities','DELETE',{city});await loadSaved();message(city+' removed.');}catch(e){message(e.message);}});row.append(name,button);li.append(row);list.append(li);}if(!r.cities.length){const li=document.createElement('li');li.textContent='No saved cities yet.';list.append(li);}}
-async function init(){try{const r=await request('/api/me');guest.classList.add('hidden');member.classList.remove('hidden');byId('welcome').textContent='Welcome, '+r.member.displayName;await loadSaved();await billingStatus();}catch{guest.classList.remove('hidden');member.classList.add('hidden');}}
+const countryRequest=request('/api/interest-locations');
+function buildPicker(prefix,onChange=()=>{}){
+ const country=byId(prefix+'-country'),region=byId(prefix+'-region'),city=byId(prefix+'-interest-city'),add=byId(prefix+'-add-interest'),list=byId(prefix+'-interest-list'),note=byId(prefix+'-interest-note');
+ let selected=[],version=0;
+ function fill(el,values,placeholder){el.replaceChildren(new Option(placeholder,''),...values.map(v=>new Option(v,v)));el.disabled=!values.length;}
+ function render(){list.replaceChildren();
+ for(const [index,item] of selected.entries()){
+  const li=document.createElement('li');li.className='interest-chip';
+  const label=document.createElement('span');label.textContent=item.city+', '+item.region+', '+item.country;
+  const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';remove.setAttribute('aria-label','Remove interest '+item.city);
+  remove.onclick=()=>{selected.splice(index,1);render();};li.append(label,remove);list.append(li);
+ }
+ note.textContent=selected.length?selected.length+' of 20 cities selected.':'Choose at least one city.';onChange(selected.length);
+ add.disabled=!city.value||selected.length>=20;
+ }
+ countryRequest.then(data=>fill(country,data.countries,'Choose country')).catch(()=>{note.textContent='City directory unavailable. Please reload.';});
+ country.onchange=async()=>{const turn=++version;fill(region,[],'Choose state or region');fill(city,[],'Choose city');add.disabled=true;
+ if(!country.value)return;try{const result=await request('/api/interest-locations?country='+encodeURIComponent(country.value));if(turn===version)fill(region,result.regions,'Choose state or region');}
+ catch(e){if(turn===version)note.textContent=e.message;}
+ };
+ region.onchange=async()=>{const turn=++version;fill(city,[],'Choose city');add.disabled=true;if(!region.value)return;
+ try{const q=new URLSearchParams({country:country.value,region:region.value});const result=await request('/api/interest-locations?'+q);if(turn===version)fill(city,result.cities,'Choose city');}
+ catch(e){if(turn===version)note.textContent=e.message;}
+ };
+ city.onchange=()=>add.disabled=!city.value||selected.length>=20;
+ function addCurrent(){if(!country.value||!region.value||!city.value||selected.length>=20)return;
+ const v={country:country.value,region:region.value,city:city.value};
+ if(selected.some(p=>p.country===v.country&&p.region===v.region&&p.city===v.city)){note.textContent='This city is already selected.';return;}
+ selected.push(v);render();
+ }
+ add.onclick=addCurrent;
+ return {get values(){return selected.slice()},set(items){selected=items.slice();render()},addCurrent,reset(){selected=[];country.value='';fill(region,[],'Choose state or region');fill(city,[],'Choose city');render()}};
+}
+const regPicker=buildPicker('reg'),profilePicker=buildPicker('profile',count=>byId('save-interests').disabled=count<1);
+function updateInterestPanel(data){profilePicker.set(data.interests);byId('interests').classList.toggle('interest-notice',data.required);byId('interests-heading').textContent=data.required?'Choose your city interests to continue':"Cities you're interested in";
+ byId('interests-description').textContent=data.required?'Required: add at least one city before joining a room, video date or private game.':"Update where you'd like to meet people whenever you want.";
+ if(data.required){message('Welcome! Please choose at least one city to continue.');byId('interests').scrollIntoView({block:'start'});byId('interests').focus({preventScroll:true});}
+}
+async function init(){let r;try{r=await request('/api/me');}catch{guest.classList.remove('hidden');member.classList.add('hidden');return;}
+ guest.classList.add('hidden');member.classList.remove('hidden');byId('welcome').textContent='Welcome, '+r.member.displayName;
+ try{updateInterestPanel(await request('/api/interests'));}catch(e){byId('interest-result').textContent=e.message;}
+ try{await loadSaved();}catch(e){message(e.message);}await billingStatus();
+}
+byId('save-interests').onclick=async()=>{
+ const result=byId('interest-result');try{profilePicker.addCurrent();const data=await request('/api/interests','PUT',{interests:profilePicker.values});updateInterestPanel(data);result.textContent='City interests saved. You can now explore the Ave.';message('City interests saved.');}catch(e){result.textContent=e.message;}
+};
 async function billingStatus(verify=false){
  const status=byId('billing-status'),cancel=byId('cancel-billing');
  try{
@@ -79,7 +127,7 @@ byId('cancel-billing').addEventListener('click',async()=>{
  try{await request('/api/billing/cancel','POST',{});message('PayPal subscription cancelled.');await billingStatus();}
  catch(e){message('Could not cancel subscription: '+e.message+' Contact PayPal Business support if needed.');}
 });
-byId('register').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await request('/api/register','POST',{displayName:f.get('name'),email:f.get('email'),password:f.get('password'),adultConfirmed:f.get('adult')==='on'});e.target.reset();message('Account created.');await init();}catch(err){message(err.message);}});
+byId('register').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);regPicker.addCurrent();if(!regPicker.values.length){message('Choose at least one city you are interested in before creating your account.');byId('reg-country').focus();return;}try{await request('/api/register','POST',{displayName:f.get('name'),email:f.get('email'),password:f.get('password'),adultConfirmed:f.get('adult')==='on',interests:regPicker.values});e.target.reset();regPicker.reset();message('Account created.');await init();}catch(err){message(err.message);}});
 byId('login').addEventListener('submit',async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await request('/api/login','POST',{email:f.get('email'),password:f.get('password')});e.target.reset();message('Signed in.');await init();}catch(err){message(err.message);}});
 const erase=byId('erase-account');
 function closeErase(){erase.reset();byId('privacy').open=false;byId('erase-result').textContent='';}
@@ -106,6 +154,7 @@ byId('save').addEventListener('submit',async e=>{e.preventDefault();const city=b
 byId('report').addEventListener('submit',async e=>{e.preventDefault();try{const result=await request('/api/report','POST',{category:byId('category').value,details:byId('details').value});e.target.reset();message(result.message);}catch(err){message(err.message);}});
 function focusAccountSection(){
   if(location.hash==='#privacy'){if(!member.classList.contains('hidden')){byId('privacy').open=true;byId('privacy').scrollIntoView();}else message('Sign in and choose Delete my account. You will need your current password.');return;}
+  if(location.hash==='#interests'&&!member.classList.contains('hidden')){byId('interests').scrollIntoView();byId('interests').focus({preventScroll:true});return;}
   const target=location.hash==='#login'?'login':location.hash==='#register'?'register':null;
   if(!target)return;
   const form=byId(target);
