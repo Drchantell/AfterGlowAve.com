@@ -36,7 +36,7 @@ These settings enable **sandbox** approval flows on a nonproduction staging app;
 
 ## Confirm LIVE activation readiness without charging anyone
 
-Once all production site, safety and PayPal prerequisites are satisfied, set the live environment variables **privately in GoDaddy** (not GitHub or ChatGPT):
+Once all production site, safety and PayPal prerequisites are satisfied, set the live environment variables **privately in GoDaddy**. Keep credentials out of source control and messages.
 
 ```text
 NODE_ENV=production
